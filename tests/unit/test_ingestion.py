@@ -1,9 +1,11 @@
-import pytest
+from unittest.mock import AsyncMock
 from uuid import uuid4
-from unittest.mock import AsyncMock, MagicMock
-from ngn_ai.services.ingestion.application.service import IngestionService
+
+import pytest
+
 from ngn_ai.contracts.dtos import CreateJobRequest, JobStatus
-from ngn_ai.services.ingestion.domain.models import IngestionJob
+from ngn_ai.services.ingestion.application.service import IngestionService
+
 
 @pytest.mark.asyncio
 async def test_create_job():

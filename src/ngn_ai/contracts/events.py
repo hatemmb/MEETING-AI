@@ -1,7 +1,8 @@
 from datetime import datetime
 from uuid import UUID, uuid4
+
 from pydantic import BaseModel, Field
-from typing import Any, Dict
+
 
 class DomainEvent(BaseModel):
     event_id: UUID = Field(default_factory=uuid4)

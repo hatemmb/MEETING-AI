@@ -1,7 +1,9 @@
 import asyncio
+
 import structlog
-from ngn_ai.infra.event_bus import EventBus
+
 from ngn_ai.contracts.events import DiarizationCompletedEvent, NLPCompletedEvent
+from ngn_ai.infra.event_bus import EventBus
 
 logger = structlog.get_logger()
 

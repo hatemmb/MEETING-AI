@@ -1,6 +1,8 @@
+
 import structlog
-import logging
+
 from ngn_ai.settings import settings
+
 
 def configure_logging():
     shared_processors = [

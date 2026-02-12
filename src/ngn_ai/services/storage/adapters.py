@@ -1,8 +1,12 @@
-from datetime import timedelta
-from minio import Minio
-from .ports import ObjectStoragePort
-from ngn_ai.settings import settings
 import io
+from datetime import timedelta
+
+from minio import Minio
+
+from ngn_ai.settings import settings
+
+from .ports import ObjectStoragePort
+
 
 class MinioAdapter(ObjectStoragePort):
     def __init__(self):

@@ -1,25 +1,27 @@
 import asyncio
-import os
 from contextlib import asynccontextmanager
+
+import structlog
+from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from dishka.integrations.fastapi import setup_dishka
-import structlog
 
-from ngn_ai.settings import settings
+from ngn_ai.di import get_container
+from ngn_ai.infra.database import async_session_factory
 from ngn_ai.infra.logging import configure_logging
 from ngn_ai.infra.middleware import (
-    RequestIDMiddleware, AccessLogMiddleware, 
-    global_exception_handler, limiter
+    AccessLogMiddleware,
+    RequestIDMiddleware,
+    global_exception_handler,
+    limiter,
 )
-from ngn_ai.di import get_container, AppProvider
-from ngn_ai.services.ingestion.api.router import router as ingestion_router
-from ngn_ai.services.orchestrator.worker import OrchestratorWorker
 from ngn_ai.services.asr.worker import ASRWorker
 from ngn_ai.services.diarization.worker import DiarizationWorker
+from ngn_ai.services.ingestion.api.router import router as ingestion_router
 from ngn_ai.services.nlp.worker import NLPWorker
-from ngn_ai.infra.database import async_session_factory, Base
 from ngn_ai.services.orchestrator.adapters.postgres_repo import PostgresStateRepository
+from ngn_ai.services.orchestrator.worker import OrchestratorWorker
+from ngn_ai.settings import settings
 
 # Configure logging at startup
 configure_logging()

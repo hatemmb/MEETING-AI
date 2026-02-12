@@ -1,6 +1,7 @@
 from datetime import datetime
-from uuid import UUID, uuid4
-from sqlalchemy import Column, DateTime, String, Integer
+from uuid import uuid4
+
+from sqlalchemy import Column, DateTime, Integer, String
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import declarative_base
 

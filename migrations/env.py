@@ -1,19 +1,17 @@
-import os
 import asyncio
+import os
 from logging.config import fileConfig
 
+from alembic import context
+from dotenv import load_dotenv
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
-
-from alembic import context
-
 
 # Import all service models
 from ngn_ai.services.ingestion.domain.models import Base as IngestionBase
 from ngn_ai.services.orchestrator.domain.models import Base as OrchestratorBase
 
-from dotenv import load_dotenv
 load_dotenv()
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

@@ -1,12 +1,18 @@
 import asyncio
+
 import structlog
-from ngn_ai.infra.event_bus import EventBus
+
 from ngn_ai.contracts.events import (
-    JobCreatedEvent, JobStartedEvent,
-    TranscriptionCompletedEvent, DiarizationCompletedEvent, NLPCompletedEvent
+    DiarizationCompletedEvent,
+    JobCreatedEvent,
+    JobStartedEvent,
+    NLPCompletedEvent,
+    TranscriptionCompletedEvent,
 )
-from .ports.repository import StateRepository
+from ngn_ai.infra.event_bus import EventBus
+
 from .domain.models import JobState
+from .ports.repository import StateRepository
 
 logger = structlog.get_logger()
 
@@ -85,9 +91,11 @@ class OrchestratorWorker:
 async def run():
     # Standalone entrypoint (placeholder for microservice deployment)
     # in real deployment, this would use Kafka/Redis bus and real DB connection usage
-    from ngn_ai.infra.event_bus import InProcessEventBus
     from ngn_ai.infra.database import async_session_factory
-    from ngn_ai.services.orchestrator.adapters.postgres_repo import PostgresStateRepository
+    from ngn_ai.infra.event_bus import InProcessEventBus
+    from ngn_ai.services.orchestrator.adapters.postgres_repo import (
+        PostgresStateRepository,
+    )
     
     logger.info("orchestrator_standalone_starting")
     bus = InProcessEventBus()

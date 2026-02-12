@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
-from typing import Callable, Type, Dict, List, Awaitable
+from typing import Awaitable, Callable, Dict, List, Type
+
 from ngn_ai.contracts import DomainEvent
 
 EventHandler = Callable[[DomainEvent], Awaitable[None]]

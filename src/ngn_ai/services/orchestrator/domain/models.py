@@ -1,5 +1,5 @@
 from datetime import datetime
-from uuid import UUID
+
 from sqlalchemy import Column, DateTime, String
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.declarative import declarative_base

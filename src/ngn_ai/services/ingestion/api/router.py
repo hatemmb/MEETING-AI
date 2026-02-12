@@ -1,6 +1,8 @@
-from fastapi import APIRouter, Depends, UploadFile, File
 from dishka.integrations.fastapi import FromDishka, inject
+from fastapi import APIRouter, File, UploadFile
+
 from ngn_ai.contracts.dtos import CreateJobRequest, JobResponse
+
 from ..application.service import IngestionService
 
 router = APIRouter(prefix="/jobs", tags=["Ingestion"])

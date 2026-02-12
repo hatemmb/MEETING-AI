@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import BinaryIO
 
+
 class ObjectStoragePort(ABC):
     @abstractmethod
     async def upload_file(self, file_obj: BinaryIO, bucket: str, key: str) -> str:

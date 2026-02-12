@@ -1,7 +1,9 @@
 from abc import ABC, abstractmethod
 from typing import Optional
 from uuid import UUID
+
 from ngn_ai.services.ingestion.domain.models import IngestionJob
+
 
 class JobRepository(ABC):
     @abstractmethod

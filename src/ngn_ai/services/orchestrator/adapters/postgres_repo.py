@@ -1,9 +1,11 @@
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 from typing import Optional
 from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from ..domain.models import JobState
 from ..ports.repository import StateRepository
+
 
 class PostgresStateRepository(StateRepository):
     def __init__(self, session: AsyncSession):

@@ -1,9 +1,12 @@
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 from typing import Optional
 from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from ..domain.models import IngestionJob
 from ..ports.repository import JobRepository as JobRepositoryPort
+
 
 class JobRepository(JobRepositoryPort):
     def __init__(self, session: AsyncSession):

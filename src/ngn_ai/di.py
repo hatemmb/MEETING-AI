@@ -1,21 +1,24 @@
 from typing import AsyncIterable
 
-from dishka import Provider, Scope, provide, make_async_container, AsyncContainer
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from ngn_ai.infra.database import async_session_factory
 from ngn_ai.infra.event_bus import EventBus, InProcessEventBus
-from ngn_ai.services.ingestion.ports.repository import JobRepository as IngestionRepo
-from ngn_ai.services.ingestion.adapters.postgres_repo import JobRepository as PostgresIngestionRepo
+from ngn_ai.services.ingestion.adapters.postgres_repo import (
+    JobRepository as PostgresIngestionRepo,
+)
 from ngn_ai.services.ingestion.application.service import IngestionService
-from ngn_ai.services.orchestrator.ports.repository import StateRepository as OrchestratorRepo
-from ngn_ai.services.orchestrator.adapters.postgres_repo import PostgresStateRepository as PostgresOrchestratorRepo
+from ngn_ai.services.ingestion.ports.repository import JobRepository as IngestionRepo
+from ngn_ai.services.orchestrator.adapters.postgres_repo import (
+    PostgresStateRepository as PostgresOrchestratorRepo,
+)
+from ngn_ai.services.orchestrator.ports.repository import (
+    StateRepository as OrchestratorRepo,
+)
 
 # For workers
-from ngn_ai.services.orchestrator.worker import OrchestratorWorker
-from ngn_ai.services.asr.worker import ASRWorker
-from ngn_ai.services.diarization.worker import DiarizationWorker
-from ngn_ai.services.nlp.worker import NLPWorker
+
 
 class AppProvider(Provider):
     def __init__(self):

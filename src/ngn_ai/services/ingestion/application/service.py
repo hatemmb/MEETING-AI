@@ -1,9 +1,10 @@
-from uuid import UUID
 from ngn_ai.contracts.dtos import CreateJobRequest, JobResponse, JobStatus
 from ngn_ai.contracts.events import JobCreatedEvent
 from ngn_ai.infra.event_bus import EventBus
+
 from ..domain.models import IngestionJob
 from ..ports.repository import JobRepository
+
 
 class IngestionService:
     def __init__(self, repo: JobRepository, event_bus: EventBus):
