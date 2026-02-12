@@ -1,3 +1,5 @@
+import asyncio
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -40,7 +42,8 @@ async def lifespan(app: FastAPI):
     # We can access app.state.dishka_container usually.
     
     container = app.state.dishka_container
-    event_bus = await container.get(AppProvider().event_bus.return_type)
+    from ngn_ai.infra.event_bus import EventBus
+    event_bus = await container.get(EventBus)
     
     # Start Workers (Monolith Mode)
     # We need to give them a way to get sessions. 

@@ -12,3 +12,4 @@ This folder contains step-based project documentation.
 ## Summary
 
 - [Implementation Summary](./implementation-summary.md)
+- [Contributing Guide](./CONTRIBUTING.md)

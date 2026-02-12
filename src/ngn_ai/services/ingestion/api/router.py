@@ -16,9 +16,9 @@ async def create_job(
 @router.post("/upload", response_model=JobResponse)
 @inject
 async def upload_job(
-    file: UploadFile = File(...),
+    service: FromDishka[IngestionService],
+    file: UploadFile = File(...)
     # request metadata passed as form or similar - simplifying for MVP
-    service: FromDishka[IngestionService]
 ):
     # In a real app, we'd stream to S3 here.
     # For MVP, assuming file is 'uploaded' to object store manually or placeholder path

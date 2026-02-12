@@ -24,7 +24,7 @@ services:
       POSTGRES_PASSWORD: ngn_secret
       POSTGRES_DB: ngn_db
     ports:
-      - "5432:5432"
+      - "55432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ngn -d ngn_db"]
       interval: 5s
