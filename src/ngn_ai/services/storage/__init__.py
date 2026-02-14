@@ -1,2 +1,2 @@
-from .adapters import MinioAdapter
-from .ports import ObjectStoragePort
+from .adapters import MinioAdapter as MinioAdapter
+from .ports import ObjectStoragePort as ObjectStoragePort

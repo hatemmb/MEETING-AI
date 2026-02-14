@@ -1,8 +1,6 @@
 from typing import AsyncIterable
 
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from ngn_ai.infra.database import async_session_factory
 from ngn_ai.infra.event_bus import EventBus, InProcessEventBus
 from ngn_ai.services.ingestion.adapters.postgres_repo import (
@@ -16,12 +14,13 @@ from ngn_ai.services.orchestrator.adapters.postgres_repo import (
 from ngn_ai.services.orchestrator.ports.repository import (
     StateRepository as OrchestratorRepo,
 )
+from sqlalchemy.ext.asyncio import AsyncSession
 
 # For workers
 
 
 class AppProvider(Provider):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.bus = InProcessEventBus()
 
@@ -37,7 +36,7 @@ class AppProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def ingestion_repo(self, session: AsyncSession) -> IngestionRepo:
         return PostgresIngestionRepo(session)
-    
+
     @provide(scope=Scope.REQUEST)
     def orchestrator_repo(self, session: AsyncSession) -> OrchestratorRepo:
         return PostgresOrchestratorRepo(session)
@@ -45,6 +44,7 @@ class AppProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def ingestion_service(self, repo: IngestionRepo, bus: EventBus) -> IngestionService:
         return IngestionService(repo, bus)
+
 
 def get_container() -> AsyncContainer:
     return make_async_container(AppProvider())

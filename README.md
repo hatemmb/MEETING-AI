@@ -22,7 +22,27 @@ This repository contains the MVP for the NGN Meeting Intelligence AI Service, bu
 ## Prerequisites
 
 - [uv](https://github.com/astral-sh/uv) (for dependency management)
+- [Task](https://taskfile.dev/) (for running development tasks)
 - Docker Desktop (for local infrastructure)
+
+### Installing Task
+
+**Windows (PowerShell):**
+```powershell
+choco install go-task
+# or
+scoop install task
+```
+
+**macOS:**
+```bash
+brew install go-task
+```
+
+**Linux:**
+```bash
+sh -c "$(curl --location https://taskfile.dev/install.sh)" -- -d -b ~/.local/bin
+```
 
 ## Setup & Running
 
@@ -31,10 +51,12 @@ This repository contains the MVP for the NGN Meeting Intelligence AI Service, bu
    docker-compose up -d
    ```
 
-2. **Install Dependencies**:
+2. **Install Dependencies & Setup Git Hooks**:
    ```powershell
-   uv sync
+   task install
    ```
+   
+   **⚠️ IMPORTANT**: This installs pre-commit Git hooks that automatically run `ruff` checks before every commit. Commits will be blocked if there are linting errors.
 
 3. **Run Migrations**:
    ```powershell

@@ -1,0 +1,85 @@
+version: '3'
+
+tasks:
+  install:
+    desc: Install dependencies and setup development environment
+    cmds:
+      - uv sync
+      - uv run pre-commit install
+    silent: false
+
+  lint:
+    desc: Run linting checks
+    cmds:
+      - uv run ruff check .
+    silent: false
+
+  lint:fix:
+    desc: Run linting and auto-fix issues
+    cmds:
+      - uv run ruff check . --fix
+      - uv run ruff format .
+    silent: false
+
+  format:
+    desc: Format code with ruff
+    cmds:
+      - uv run ruff format .
+    silent: false
+
+  type-check:
+    desc: Run type checking with mypy
+    cmds:
+      - uv run mypy src
+    silent: false
+
+  test:
+    desc: Run tests
+    cmds:
+      - uv run pytest
+    silent: false
+
+  test:cov:
+    desc: Run tests with coverage
+    cmds:
+      - uv run pytest --cov=ngn_ai --cov-report=html
+    silent: false
+
+  dev:
+    desc: Run development server
+    cmds:
+      - uv run app
+    silent: false
+
+  migrate:
+    desc: Run database migrations
+    cmds:
+      - uv run alembic upgrade head
+    silent: false
+
+  migrate:create:
+    desc: Create a new migration
+    cmds:
+      - uv run alembic revision --autogenerate -m "{{.CLI_ARGS}}"
+    silent: false
+
+  docker:up:
+    desc: Start Docker services
+    cmds:
+      - docker-compose up -d
+    silent: false
+
+  docker:down:
+    desc: Stop Docker services
+    cmds:
+      - docker-compose down
+    silent: false
+
+  clean:
+    desc: Clean cache and temporary files
+    cmds:
+      - Remove-Item -Recurse -Force .ruff_cache -ErrorAction SilentlyContinue
+      - Remove-Item -Recurse -Force .mypy_cache -ErrorAction SilentlyContinue
+      - Remove-Item -Recurse -Force .pytest_cache -ErrorAction SilentlyContinue
+      - Remove-Item -Recurse -Force htmlcov -ErrorAction SilentlyContinue
+    silent: false

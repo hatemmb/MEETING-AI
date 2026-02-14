@@ -8,7 +8,7 @@ from ..ports.repository import StateRepository
 
 
 class PostgresStateRepository(StateRepository):
-    def __init__(self, session: AsyncSession):
+    def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
     async def save(self, state: JobState) -> None:
@@ -17,4 +17,5 @@ class PostgresStateRepository(StateRepository):
         await self.session.flush()
 
     async def get(self, job_id: UUID) -> Optional[JobState]:
-        return await self.session.get(JobState, job_id)
+        result: Optional[JobState] = await self.session.get(JobState, job_id)
+        return result

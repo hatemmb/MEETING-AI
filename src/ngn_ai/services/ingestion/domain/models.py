@@ -3,10 +3,13 @@ from uuid import uuid4
 
 from sqlalchemy import Column, DateTime, Integer, String
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
-from sqlalchemy.orm import declarative_base
+from sqlalchemy.orm import DeclarativeBase
+
 
 # Separate Base for Ingestion Schema
-Base = declarative_base()
+class Base(DeclarativeBase):
+    pass
+
 
 class IngestionJob(Base):
     __tablename__ = "ingestion_jobs"
@@ -17,8 +20,8 @@ class IngestionJob(Base):
     status = Column(String, default="PENDING")
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     # Metadata
     language = Column(String, default="en-US")
     participant_count = Column(Integer, nullable=True)
-    file_path = Column(String, nullable=True) # S3 path
+    file_path = Column(String, nullable=True)  # S3 path
