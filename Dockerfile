@@ -7,6 +7,9 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_DEFAULT_TIMEOUT=100 \
     UV_SYSTEM_PYTHON=1
 
+# Install curl for healthcheck
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Install uv
@@ -26,3 +29,7 @@ ENV PYTHONPATH=/app/src
 
 # Default command (overridden in docker-compose)
 CMD ["uv", "run", "app"]
+
+# Healthcheck
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD curl --fail http://localhost:8000/health || exit 1
