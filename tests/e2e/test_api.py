@@ -3,6 +3,7 @@
 These use httpx.AsyncClient against the real app with fakeredis injected.
 No real Redis, OpenRouter, or Anthropic is required.
 """
+
 from __future__ import annotations
 
 import pytest

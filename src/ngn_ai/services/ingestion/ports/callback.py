@@ -6,5 +6,4 @@ from typing import Any
 
 class CallbackPort(ABC):
     @abstractmethod
-    async def send_event(self, webhook_url: str, secret: str, payload: dict[str, Any]) -> None:
-        ...
+    async def send_event(self, webhook_url: str, secret: str, payload: dict[str, Any]) -> None: ...

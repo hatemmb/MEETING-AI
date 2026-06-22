@@ -3,10 +3,11 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
+
 from ngn_ai.services.ingestion.application.commands import CreateJobCommand
 from ngn_ai.services.ingestion.domain.security import validate_public_webhook_url
 from ngn_ai.services.ingestion.domain.status import JobStatus
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 
 
 class AudioRefRequest(BaseModel):

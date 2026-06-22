@@ -7,6 +7,7 @@ Audio is fetched from storage first:
 - presigned_url  → direct HTTP download
 - bucket + key   → MinIO GetObject
 """
+
 from __future__ import annotations
 
 import httpx

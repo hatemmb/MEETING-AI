@@ -8,6 +8,7 @@ Roadmap: Real diarization requires a specialised model (e.g. pyannote/speaker-di
 
 See ARCHITECTURE.md § "Known Limitations" for details.
 """
+
 from __future__ import annotations
 
 import structlog

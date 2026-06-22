@@ -1,4 +1,5 @@
 """Unit tests for IngestionService — the core job creation business logic."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -6,6 +7,7 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
+
 from ngn_ai.services.ingestion.application.commands import CreateJobCommand
 from ngn_ai.services.ingestion.application.service import IngestionService
 from ngn_ai.services.ingestion.domain.errors import QueuePublishError

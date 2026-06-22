@@ -1,4 +1,5 @@
 """Unit tests for NLPWorker and AnthropicSummariser — mocked Anthropic client."""
+
 from __future__ import annotations
 
 import asyncio
@@ -8,6 +9,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
+from anthropic.types import TextBlock
+
 from ngn_ai.services.ingestion.domain.status import JobStatus
 from ngn_ai.services.nlp.adapters.anthropic_summariser import AnthropicSummariser
 from ngn_ai.services.nlp.application.worker import NLPWorker
@@ -26,15 +29,12 @@ _VALID_RESPONSE = {
 
 @pytest.mark.asyncio
 async def test_anthropic_summariser_parses_valid_response() -> None:
-    mock_content = MagicMock()
-    mock_content.text = json.dumps(_VALID_RESPONSE)
-
     mock_usage = MagicMock()
     mock_usage.input_tokens = 100
     mock_usage.output_tokens = 200
 
     mock_response = MagicMock()
-    mock_response.content = [mock_content]
+    mock_response.content = [TextBlock(type="text", text=json.dumps(_VALID_RESPONSE))]
     mock_response.usage = mock_usage
 
     with patch("anthropic.AsyncAnthropic") as mock_cls:
@@ -54,15 +54,12 @@ async def test_anthropic_summariser_parses_valid_response() -> None:
 
 @pytest.mark.asyncio
 async def test_anthropic_summariser_raises_on_invalid_json() -> None:
-    mock_content = MagicMock()
-    mock_content.text = "not valid json at all"
-
     mock_usage = MagicMock()
     mock_usage.input_tokens = 10
     mock_usage.output_tokens = 5
 
     mock_response = MagicMock()
-    mock_response.content = [mock_content]
+    mock_response.content = [TextBlock(type="text", text="not valid json at all")]
     mock_response.usage = mock_usage
 
     with patch("anthropic.AsyncAnthropic") as mock_cls:

@@ -9,5 +9,4 @@ class SummariserPort(ABC):
     """Port: extract structured insights from a meeting transcript."""
 
     @abstractmethod
-    async def summarise(self, task: NLPTask) -> MeetingSummary:
-        ...
+    async def summarise(self, task: NLPTask) -> MeetingSummary: ...

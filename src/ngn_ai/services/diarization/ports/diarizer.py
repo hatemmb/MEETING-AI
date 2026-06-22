@@ -9,5 +9,4 @@ class DiarizerPort(ABC):
     """Port: separate speakers in a transcript."""
 
     @abstractmethod
-    async def diarize(self, task: DiarizationTask) -> DiarizationResult:
-        ...
+    async def diarize(self, task: DiarizationTask) -> DiarizationResult: ...

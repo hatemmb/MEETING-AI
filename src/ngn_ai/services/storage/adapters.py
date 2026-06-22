@@ -3,6 +3,7 @@ from datetime import timedelta
 from typing import BinaryIO, Union
 
 from minio import Minio
+
 from ngn_ai.settings import settings
 
 from .ports import ObjectStoragePort

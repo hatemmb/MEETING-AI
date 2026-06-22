@@ -1,7 +1,9 @@
 """Unit tests for the diarization stub — verifies it is transparently a stub."""
+
 from __future__ import annotations
 
 import pytest
+
 from ngn_ai.services.diarization.adapters.stub_diarizer import StubDiarizer
 from ngn_ai.services.diarization.domain.models import DiarizationTask
 

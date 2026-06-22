@@ -1,4 +1,5 @@
 """Unit tests for ASRWorker — mocks OpenRouter so no real API key needed."""
+
 from __future__ import annotations
 
 import asyncio
@@ -7,6 +8,7 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
+
 from ngn_ai.services.asr.application.worker import ASRWorker
 from ngn_ai.services.asr.domain.errors import TranscriptionAPIError
 from ngn_ai.services.asr.domain.models import TranscriptionResult

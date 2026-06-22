@@ -12,6 +12,7 @@ Pipeline:
       → nlp:queue         (NLPWorker        — Anthropic summarisation)
       → orchestrator:queue (OrchestratorWorker — final webhook + state)
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -22,6 +23,7 @@ import redis.asyncio as redis
 import structlog
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+
 from ngn_ai.infra.logging import configure_logging
 from ngn_ai.infra.middleware import (
     AccessLogMiddleware,

@@ -3,6 +3,7 @@
 These tests run the entire 5-stage pipeline end-to-end without real Redis,
 OpenRouter, or Anthropic. External API calls are mocked at the adapter boundary.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -11,6 +12,7 @@ from uuid import uuid4
 
 import fakeredis
 import pytest
+
 from ngn_ai.services.asr.adapters.redis_queue import RedisASRQueue
 from ngn_ai.services.asr.application.worker import ASRWorker
 from ngn_ai.services.asr.domain.models import TranscriptionResult
@@ -150,9 +152,9 @@ async def test_full_pipeline_happy_path(fake_redis: fakeredis.FakeAsyncRedis) ->
     # ── Assert final state ────────────────────────────────────────────────────
     final_state = await job_state.get(ai_job_id)
     assert final_state is not None
-    assert (
-        final_state.status == JobStatus.COMPLETED
-    ), f"Expected COMPLETED but got {final_state.status}"
+    assert final_state.status == JobStatus.COMPLETED, (
+        f"Expected COMPLETED but got {final_state.status}"
+    )
 
     # ── Assert webhook was called with job.completed payload ──────────────────
     webhook_calls = mock_webhook.send_event.call_args_list

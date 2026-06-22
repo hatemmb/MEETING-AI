@@ -8,6 +8,7 @@ Note: The MVP stores all job state in Redis. These schemas are reserved for
 future PostgreSQL-backed persistence (see ARCHITECTURE.md § Future Work).
 Running ``alembic upgrade head`` is safe and idempotent.
 """
+
 from typing import Sequence, Union
 
 from alembic import op

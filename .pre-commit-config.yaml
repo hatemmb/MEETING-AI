@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.2.1
+    rev: v0.15.0
     hooks:
       - id: ruff
         args: [ --fix ]
@@ -9,13 +9,13 @@ repos:
     rev: v1.8.0
     hooks:
       - id: mypy
-        additional_dependencies: 
+        additional_dependencies:
+          - anthropic>=0.40.0
           - pydantic>=2.6.0
           - sqlalchemy>=2.0.25
           - types-redis
           - fastapi>=0.109.0
           - starlette
-          - dishka>=1.0.0
           - minio>=7.2.3
           - pydantic-settings>=2.1.0
           - structlog>=24.1.0

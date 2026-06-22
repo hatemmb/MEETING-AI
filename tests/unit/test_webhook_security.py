@@ -1,7 +1,9 @@
 """Unit tests for webhook URL SSRF protection."""
+
 from __future__ import annotations
 
 import pytest
+
 from ngn_ai.services.ingestion.domain.security import validate_public_webhook_url
 
 

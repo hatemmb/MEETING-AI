@@ -4,6 +4,7 @@ from typing import Any
 from uuid import uuid4
 
 import structlog
+
 from ngn_ai.services.ingestion.application.commands import CreateJobCommand
 from ngn_ai.services.ingestion.domain.errors import QueuePublishError
 from ngn_ai.services.ingestion.domain.job_state import JobState

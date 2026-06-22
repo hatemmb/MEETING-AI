@@ -4,6 +4,7 @@ Consumes events from the NLP queue, calls Claude (Anthropic) to extract
 structured meeting insights, and publishes the enriched event to the
 orchestrator queue.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -12,6 +13,7 @@ from typing import Any
 from uuid import uuid4
 
 import structlog
+
 from ngn_ai.services.ingestion.adapters.http_webhook import HttpWebhookAdapter
 from ngn_ai.services.ingestion.adapters.redis_job_state import RedisJobStateAdapter
 from ngn_ai.services.ingestion.domain.status import JobStatus
@@ -172,6 +174,7 @@ class NLPWorker:
 
 async def _run_standalone() -> None:
     import redis.asyncio as aioredis
+
     from ngn_ai.infra.logging import configure_logging
     from ngn_ai.settings import settings
 

@@ -4,6 +4,7 @@ Consumes fully-processed events from the orchestrator queue (after NLP),
 updates the job state to COMPLETED, and sends the final ``job.completed``
 webhook with the full structured result payload.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -12,6 +13,7 @@ from typing import Any
 from uuid import uuid4
 
 import structlog
+
 from ngn_ai.services.ingestion.adapters.http_webhook import HttpWebhookAdapter
 from ngn_ai.services.ingestion.adapters.redis_job_state import RedisJobStateAdapter
 from ngn_ai.services.ingestion.domain.status import JobStatus
@@ -120,6 +122,7 @@ class OrchestratorWorker:
 
 async def _run_standalone() -> None:
     import redis.asyncio as aioredis
+
     from ngn_ai.infra.logging import configure_logging
     from ngn_ai.settings import settings
 

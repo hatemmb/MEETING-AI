@@ -6,6 +6,7 @@ E2E tests inject app.state directly (bypassing the full ASGI lifespan) so
 no real Redis / OpenRouter / Anthropic connection is made.  Integration tests
 build workers directly from adapters backed by the same FakeServer.
 """
+
 from __future__ import annotations
 
 from typing import AsyncGenerator
@@ -14,6 +15,7 @@ import fakeredis
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+
 from ngn_ai.main import app
 from ngn_ai.services.ingestion.adapters.redis_job_state import RedisJobStateAdapter
 from ngn_ai.services.ingestion.adapters.redis_queue import RedisQueueAdapter

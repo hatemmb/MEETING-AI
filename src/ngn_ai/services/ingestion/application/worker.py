@@ -6,6 +6,7 @@ Responsibilities:
 - Send ``job.started`` webhook to the caller.
 - Forward the enriched event to the ASR queue for the next stage.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -14,6 +15,7 @@ from typing import Any
 from uuid import uuid4
 
 import structlog
+
 from ngn_ai.services.ingestion.domain.status import JobStatus
 from ngn_ai.services.ingestion.ports.callback import CallbackPort
 from ngn_ai.services.ingestion.ports.job_state import JobStatePort

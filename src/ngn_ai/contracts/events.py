@@ -5,6 +5,7 @@ and publishes the updated envelope to the next queue. All fields are
 strings or JSON-serialisable primitives so the envelope round-trips
 cleanly through Redis (JSON-encoded).
 """
+
 from __future__ import annotations
 
 from typing import Any

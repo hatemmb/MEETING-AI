@@ -14,5 +14,4 @@ class TranscriberPort(ABC):
         audio_ref: AudioRef,
         *,
         language_hint: str | None = None,
-    ) -> TranscriptionResult:
-        ...
+    ) -> TranscriptionResult: ...

@@ -7,12 +7,14 @@ and overall sentiment.
 The model is prompted with a JSON schema so the response is reliably
 parseable without fragile regex or post-processing.
 """
+
 from __future__ import annotations
 
 import json
 
 import anthropic
 import structlog
+from anthropic.types import TextBlock
 
 from ..domain.errors import SummarisationAPIError
 from ..domain.models import MeetingSummary, NLPTask
@@ -92,7 +94,13 @@ class AnthropicSummariser(SummariserPort):
                 f"Anthropic rate limit exceeded: {exc}",
             ) from exc
 
-        raw_text = response.content[0].text if response.content else ""
+        first = response.content[0] if response.content else None
+        if not isinstance(first, TextBlock):
+            raise SummarisationAPIError(
+                task.ai_job_id,
+                f"Unexpected response block type from Anthropic: {type(first).__name__}",
+            )
+        raw_text = first.text
         logger.info(
             "anthropic_summarise_response",
             event_type="nlp.api_response",
