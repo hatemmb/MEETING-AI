@@ -11,7 +11,6 @@ dependencies = [
     "asyncpg>=0.29.0",
     "alembic>=1.13.1",
     "structlog>=24.1.0",
-    "dishka>=1.0.0",
     "slowapi>=0.1.9",
     "pydantic-settings>=2.1.0",
     "httpx>=0.26.0",
@@ -19,14 +18,15 @@ dependencies = [
     "python-multipart>=0.0.7",
     "minio>=7.2.3",
     "redis>=5.0.1",
+    "anthropic>=0.40.0",
 ]
 
 [project.scripts]
 app = "ngn_ai.main:run"
-worker_orchestrator = "ngn_ai.services.orchestrator.worker:main"
-worker_asr = "ngn_ai.services.asr.worker:main"
-worker_diarization = "ngn_ai.services.diarization.worker:main"
-worker_nlp = "ngn_ai.services.nlp.worker:main"
+worker_orchestrator = "ngn_ai.services.orchestrator.application.worker:main"
+worker_asr = "ngn_ai.services.asr.application.worker:main"
+worker_diarization = "ngn_ai.services.diarization.application.worker:main"
+worker_nlp = "ngn_ai.services.nlp.application.worker:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -44,6 +44,8 @@ dev-dependencies = [
     "mypy>=1.8.0",
     "types-redis>=4.6.0.20240106",
     "pre-commit>=4.5.1",
+    "fakeredis>=2.36.2",
+    "pytest-mock>=3.15.1",
 ]
 
 [tool.ruff]
@@ -59,9 +61,12 @@ python_version = "3.11"
 strict = true
 plugins = ["pydantic.mypy", "sqlalchemy.ext.mypy.plugin"]
 follow_imports = "normal"
-ignore_missing_imports = false
+ignore_missing_imports = true
 explicit_package_bases = true
 disallow_untyped_decorators = false
+# FastAPI/Starlette generics (e.g. Request[StateT]) cannot be parameterized
+# in route dependencies without breaking FastAPI's own DI system.
+disallow_any_generics = false
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

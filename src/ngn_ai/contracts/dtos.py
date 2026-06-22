@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import Enum
-from typing import Optional
+from typing import Any, Optional
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -14,14 +14,16 @@ class JobStatus(str, Enum):
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
 
+
 class CreateJobRequest(BaseModel):
     meeting_name: str
     participant_count: Optional[int] = None
     language: str = "en-US"
+
 
 class JobResponse(BaseModel):
     job_id: UUID
     status: JobStatus
     created_at: datetime
     updated_at: datetime
-    metadata: dict = {}
+    metadata: dict[str, Any] = {}

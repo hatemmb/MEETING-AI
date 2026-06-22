@@ -1,32 +1,37 @@
-from typing import Annotated
+from __future__ import annotations
 
-from dishka.integrations.fastapi import FromDishka, inject
-from fastapi import APIRouter, File, UploadFile
-from ngn_ai.contracts.dtos import CreateJobRequest, JobResponse
+from typing import Annotated, cast
+from uuid import UUID
 
-from ..application.service import IngestionService
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from ngn_ai.services.ingestion.api.schemas import CreateJobRequest, CreateJobResponse
+from ngn_ai.services.ingestion.application.service import IngestionService
+from ngn_ai.services.ingestion.domain.errors import QueuePublishError
 
-router = APIRouter(prefix="/jobs", tags=["Ingestion"])
+router = APIRouter(prefix="/jobs", tags=["ingestion"])
 
 
-@router.post("/", response_model=JobResponse)
-@inject
+async def get_ingestion_service(request: Request) -> IngestionService:
+    service = getattr(request.app.state, "ingestion_service", None)
+    if service is None:
+        raise HTTPException(status_code=503, detail="ingestion_service_unavailable")
+    return cast(IngestionService, service)
+
+
+@router.post("", response_model=CreateJobResponse, status_code=status.HTTP_202_ACCEPTED)
 async def create_job(
-    request: CreateJobRequest, service: FromDishka[IngestionService]
-) -> JobResponse:
-    return await service.create_job(request)
+    payload: CreateJobRequest,
+    service: Annotated[IngestionService, Depends(get_ingestion_service)],
+) -> CreateJobResponse:
+    try:
+        created = await service.create_job(payload.to_command())
+    except QueuePublishError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "queue_publish_failed",
+                "ai_job_id": exc.ai_job_id,
+            },
+        ) from exc
 
-
-@router.post("/upload", response_model=JobResponse)
-@inject
-async def upload_job(
-    service: FromDishka[IngestionService],
-    file: Annotated[UploadFile, File(...)],
-    # request metadata passed as form or similar - simplifying for MVP
-) -> JobResponse:
-    # In a real app, we'd stream to S3 here.
-    # For MVP, assuming file is 'uploaded' to object store manually or placeholder path
-    fake_s3_path = f"s3://ngn-meetings/{file.filename}"
-
-    req = CreateJobRequest(meeting_name=file.filename or "Uploaded Meeting")
-    return await service.create_job(req, file_path=fake_s3_path)
+    return CreateJobResponse(ai_job_id=UUID(created.ai_job_id), status=created.status)

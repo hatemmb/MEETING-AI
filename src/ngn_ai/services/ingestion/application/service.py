@@ -1,41 +1,75 @@
-from ngn_ai.contracts.dtos import CreateJobRequest, JobResponse, JobStatus
-from ngn_ai.contracts.events import JobCreatedEvent
-from ngn_ai.infra.event_bus import EventBus
+from __future__ import annotations
 
-from ..domain.models import IngestionJob
-from ..ports.repository import JobRepository
+from typing import Any
+from uuid import uuid4
+
+import structlog
+from ngn_ai.services.ingestion.application.commands import CreateJobCommand
+from ngn_ai.services.ingestion.domain.errors import QueuePublishError
+from ngn_ai.services.ingestion.domain.job_state import JobState
+from ngn_ai.services.ingestion.domain.status import JobStatus
+from ngn_ai.services.ingestion.ports.job_state import JobStatePort
+from ngn_ai.services.ingestion.ports.queue import QueuePort
+
+logger = structlog.get_logger()
 
 
 class IngestionService:
-    def __init__(self, repo: JobRepository, event_bus: EventBus):
-        self.repo = repo
-        self.event_bus = event_bus
+    def __init__(self, job_state: JobStatePort, queue: QueuePort):
+        self.job_state = job_state
+        self.queue = queue
 
-    async def create_job(
-        self, request: CreateJobRequest, file_path: str | None = None
-    ) -> JobResponse:
-        job = IngestionJob(
-            meeting_name=request.meeting_name,
-            participant_count=request.participant_count,
-            language=request.language,
-            file_path=file_path,
-            status=JobStatus.PENDING,
+    async def create_job(self, command: CreateJobCommand) -> JobState:
+        ai_job_id = str(uuid4())
+        requested_job = JobState.queued(
+            ai_job_id=ai_job_id,
+            backend_job_id=command.backend_job_id,
+            tenant_id=command.tenant_id,
+            audio_ref=command.audio_ref,
         )
 
-        created_job = await self.repo.create(job)
+        stored_job = await self.job_state.create(requested_job)
 
-        # Emit event
-        if file_path:
-            await self.event_bus.publish(
-                JobCreatedEvent(
-                    job_id=created_job.job_id, file_path=file_path, bucket="ngn-meetings"
+        context = {
+            "ai_job_id": stored_job.ai_job_id,
+            "backend_job_id": stored_job.backend_job_id,
+            "tenant_id": stored_job.tenant_id,
+        }
+
+        if stored_job.ai_job_id != ai_job_id:
+            logger.info("job_idempotency_hit", event_type="job.created", **context)
+            return stored_job
+
+        queue_event: dict[str, Any] = {
+            "ai_job_id": stored_job.ai_job_id,
+            "backend_job_id": stored_job.backend_job_id,
+            "tenant_id": stored_job.tenant_id,
+            "audio_ref": command.audio_ref,
+            "language_hint": command.language_hint,
+            "webhook_url": command.webhook_url,
+            "webhook_secret": command.webhook_secret,
+            "chunk_manifest": command.chunk_manifest,
+        }
+
+        try:
+            await self.queue.publish(queue_event)
+        except Exception as exc:
+            try:
+                await self.job_state.update_status(stored_job.ai_job_id, JobStatus.FAILED)
+            except Exception as mark_failed_exc:
+                logger.error(
+                    "job_mark_failed_error",
+                    event_type="job.failed",
+                    error=str(mark_failed_exc),
+                    **context,
                 )
+            logger.error(
+                "job_enqueue_failed",
+                event_type="job.failed",
+                error=str(exc),
+                **context,
             )
+            raise QueuePublishError(stored_job.ai_job_id) from exc
 
-        return JobResponse(
-            job_id=created_job.job_id,
-            status=JobStatus(created_job.status),
-            created_at=created_job.created_at,
-            updated_at=created_job.updated_at,
-            metadata={"meeting_name": created_job.meeting_name, "language": created_job.language},
-        )
+        logger.info("job_created", event_type="job.created", **context)
+        return stored_job
