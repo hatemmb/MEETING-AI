@@ -1,20 +1,31 @@
-from datetime import datetime
+from __future__ import annotations
 
-from sqlalchemy import Column, DateTime, String
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
-from sqlalchemy.orm import DeclarativeBase
-
-
-class Base(DeclarativeBase):
-    pass
+from dataclasses import dataclass
+from typing import Any
 
 
-class JobState(Base):
-    __tablename__ = "job_states"
-    __table_args__ = {"schema": "orchestrator"}
+@dataclass(slots=True, frozen=True)
+class CompletedJob:
+    """Represents a fully processed job arriving at the orchestrator."""
 
-    job_id = Column(PG_UUID(as_uuid=True), primary_key=True)
-    status = Column(String, nullable=False)
-    current_step = Column(String, nullable=True)
-    last_updated = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    error_message = Column(String, nullable=True)
+    ai_job_id: str
+    backend_job_id: str
+    tenant_id: str
+    webhook_url: str
+    webhook_secret: str
+    transcript: str
+    diarization: dict[str, Any] | None
+    nlp_result: dict[str, Any] | None
+
+    @classmethod
+    def from_event(cls, event: dict[str, Any]) -> "CompletedJob":
+        return cls(
+            ai_job_id=str(event["ai_job_id"]),
+            backend_job_id=str(event["backend_job_id"]),
+            tenant_id=str(event["tenant_id"]),
+            webhook_url=str(event["webhook_url"]),
+            webhook_secret=str(event["webhook_secret"]),
+            transcript=str(event.get("transcript", "")),
+            diarization=event.get("diarization"),
+            nlp_result=event.get("nlp_result"),
+        )
