@@ -4,13 +4,13 @@ from logging.config import fileConfig
 
 from alembic import context
 from dotenv import load_dotenv
-from sqlalchemy import pool
-from sqlalchemy.engine import Connection
-from sqlalchemy.ext.asyncio import create_async_engine
 
 # Import all service models
 from ngn_ai.services.ingestion.domain.models import Base as IngestionBase
 from ngn_ai.services.orchestrator.domain.models import Base as OrchestratorBase
+from sqlalchemy import pool
+from sqlalchemy.engine import Connection
+from sqlalchemy.ext.asyncio import create_async_engine
 
 load_dotenv()
 # this is the Alembic Config object, which provides
@@ -78,7 +78,6 @@ async def run_migrations_online() -> None:
         database_url,
         poolclass=pool.NullPool,
     )
-
 
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)
