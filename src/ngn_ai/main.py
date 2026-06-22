@@ -1,14 +1,27 @@
+"""FastAPI application factory and lifespan manager.
+
+All five pipeline workers run as asyncio background tasks within the same
+process (monolith mode). Each stage reads from its Redis queue, does work,
+and publishes to the next stage's queue.
+
+Pipeline:
+  POST /api/v1/jobs
+      → ingestion:queue   (IngestionWorker)
+      → asr:queue         (ASRWorker        — OpenRouter transcription)
+      → diarization:queue (DiarizationWorker — stub, see ARCHITECTURE.md)
+      → nlp:queue         (NLPWorker        — Anthropic summarisation)
+      → orchestrator:queue (OrchestratorWorker — final webhook + state)
+"""
+from __future__ import annotations
+
 import asyncio
 from contextlib import asynccontextmanager
-from typing import Any, AsyncGenerator, Dict, List, Optional, cast
-from uuid import UUID
+from typing import AsyncGenerator, Dict
 
+import redis.asyncio as redis
 import structlog
-from dishka.integrations.fastapi import setup_dishka
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from ngn_ai.di import get_container
-from ngn_ai.infra.database import async_session_factory
 from ngn_ai.infra.logging import configure_logging
 from ngn_ai.infra.middleware import (
     AccessLogMiddleware,
@@ -16,95 +29,149 @@ from ngn_ai.infra.middleware import (
     global_exception_handler,
     limiter,
 )
-from ngn_ai.services.asr.worker import ASRWorker
-from ngn_ai.services.diarization.worker import DiarizationWorker
+from ngn_ai.services.asr.adapters.openrouter_transcriber import OpenRouterTranscriber
+from ngn_ai.services.asr.adapters.redis_queue import RedisASRQueue
+from ngn_ai.services.asr.application.worker import ASRWorker
+from ngn_ai.services.diarization.adapters.redis_queue import RedisDiarizationQueue
+from ngn_ai.services.diarization.adapters.stub_diarizer import StubDiarizer
+from ngn_ai.services.diarization.application.worker import DiarizationWorker
+from ngn_ai.services.ingestion.adapters.http_webhook import HttpWebhookAdapter
+from ngn_ai.services.ingestion.adapters.redis_job_state import RedisJobStateAdapter
+from ngn_ai.services.ingestion.adapters.redis_queue import RedisQueueAdapter
 from ngn_ai.services.ingestion.api.router import router as ingestion_router
-from ngn_ai.services.nlp.worker import NLPWorker
-from ngn_ai.services.orchestrator.adapters.postgres_repo import PostgresStateRepository
-from ngn_ai.services.orchestrator.domain.models import JobState
-from ngn_ai.services.orchestrator.ports.repository import StateRepository
-from ngn_ai.services.orchestrator.worker import OrchestratorWorker
+from ngn_ai.services.ingestion.application.service import IngestionService
+from ngn_ai.services.ingestion.application.worker import IngestionWorker
+from ngn_ai.services.nlp.adapters.anthropic_summariser import AnthropicSummariser
+from ngn_ai.services.nlp.adapters.redis_queue import RedisNLPQueue
+from ngn_ai.services.nlp.application.worker import NLPWorker
+from ngn_ai.services.orchestrator.adapters.redis_queue import RedisOrchestratorQueue
+from ngn_ai.services.orchestrator.application.worker import OrchestratorWorker
 from ngn_ai.settings import settings
 
-# Configure logging at startup
 configure_logging()
 logger = structlog.get_logger()
-
-# Workers list to keep references
-workers: List[asyncio.Task[Any]] = []
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    logger.info("app_startup")
+    settings.validate_production_secrets()
 
-    # Initialize container manually for workers to access the SHARED event bus
-    # In a real app with separation, workers would be separate processes.
-    # Here for MVP with InProcessEventBus, we must run them in the same generic loop
-    # OR we use the container's singleton bus.
+    logger.info(
+        "app_startup",
+        event_type="app.startup",
+        service_name=settings.SERVICE_NAME,
+        env=settings.ENV,
+    )
 
-    # We access the app container (setup by Dishka)
-    # But setup_dishka happens after app creation.
-    # We can access app.state.dishka_container usually.
+    redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
 
-    container = app.state.dishka_container
-    from ngn_ai.infra.event_bus import EventBus
+    # ── Shared adapters ──────────────────────────────────────────────────────
+    job_state = RedisJobStateAdapter(redis_client, settings.JOB_TTL)
+    webhook = HttpWebhookAdapter(
+        timeout_seconds=settings.WEBHOOK_TIMEOUT,
+        max_retries=settings.WEBHOOK_MAX_RETRIES,
+    )
 
-    event_bus = await container.get(EventBus)
+    # ── Per-stage queues ─────────────────────────────────────────────────────
+    ingestion_queue = RedisQueueAdapter(redis_client, settings.INGESTION_QUEUE_KEY)
+    asr_queue = RedisASRQueue(redis_client, settings.ASR_QUEUE_KEY)
+    diarization_queue = RedisDiarizationQueue(redis_client, settings.DIARIZATION_QUEUE_KEY)
+    nlp_queue = RedisNLPQueue(redis_client, settings.NLP_QUEUE_KEY)
+    orchestrator_queue = RedisOrchestratorQueue(redis_client, settings.ORCHESTRATOR_QUEUE_KEY)
 
-    # Start Workers (Monolith Mode)
-    # We need to give them a way to get sessions.
-    # Since they are not in a request, they can't use the Request scoped session from DI easily
-    # without creating a scope.
-    # For MVP, we'll instantiate them with the bus and let them manage their own DB if needed,
-    # or pass the session factory.
+    # ── Downstream NLP publisher queue (RedisNLPQueue also implements publish) ─
+    nlp_publisher = RedisNLPQueue(redis_client, settings.ORCHESTRATOR_QUEUE_KEY)
 
-    # Orchestrator needs repo. We'll pass a factory-like lambda or just the session factory to it?
-    # Actually, let's just cheat slightly for MVP and instantiate the repo with,
-    # a fresh session inside the worker
-    # or inject the session factory.
-    # I'll modify workers to accept a session_factory if they need DB.
+    # ── Ingestion service (request handler) ─────────────────────────────────
+    app.state.ingestion_service = IngestionService(job_state, ingestion_queue)
+    app.state.redis = redis_client
 
-    # But OrchestratorWorker needs StateRepository.
-    # I'll wrap it.
+    # ── Workers ──────────────────────────────────────────────────────────────
+    stop_event = asyncio.Event()
+    app.state.worker_stop_event = stop_event
 
-    # Quick fix for OrchestratorWorker to access DB:
-    class WorkerRepoFactory(StateRepository):  # type: ignore[misc]
-        """Inline repo wrapper; StateRepository can resolve as Any in this context."""
+    workers = [
+        IngestionWorker(
+            queue=ingestion_queue,
+            next_queue=asr_queue,
+            job_state=job_state,
+            callback=webhook,
+            poll_timeout_seconds=settings.WORKER_POLL_TIMEOUT,
+        ),
+        ASRWorker(
+            queue=asr_queue,
+            next_queue=diarization_queue,
+            transcriber=OpenRouterTranscriber(
+                api_key=settings.OPENROUTER_API_KEY,
+                model=settings.OPENROUTER_ASR_MODEL,
+                base_url=settings.OPENROUTER_BASE_URL,
+            ),
+            job_state=job_state,
+            callback=webhook,
+            poll_timeout_seconds=settings.WORKER_POLL_TIMEOUT,
+        ),
+        DiarizationWorker(
+            queue=diarization_queue,
+            next_queue=nlp_queue,
+            diarizer=StubDiarizer(),
+            job_state=job_state,
+            callback=webhook,
+            poll_timeout_seconds=settings.WORKER_POLL_TIMEOUT,
+        ),
+        NLPWorker(
+            queue=nlp_queue,
+            next_queue=nlp_publisher,
+            summariser=AnthropicSummariser(
+                api_key=settings.ANTHROPIC_API_KEY,
+                model=settings.ANTHROPIC_NLP_MODEL,
+            ),
+            job_state=job_state,
+            callback=webhook,
+            poll_timeout_seconds=settings.WORKER_POLL_TIMEOUT,
+        ),
+        OrchestratorWorker(
+            queue=orchestrator_queue,
+            job_state=job_state,
+            callback=webhook,
+            poll_timeout_seconds=settings.WORKER_POLL_TIMEOUT,
+        ),
+    ]
 
-        async def save(self, state: JobState) -> None:
-            async with async_session_factory() as session:
-                repo = PostgresStateRepository(session)
-                await repo.save(state)
-                await session.commit()
+    worker_tasks = [asyncio.create_task(w.run(stop_event)) for w in workers]
+    app.state.worker_tasks = worker_tasks
 
-        async def get(self, job_id: UUID) -> Optional[JobState]:
-            async with async_session_factory() as session:
-                repo = PostgresStateRepository(session)
-                return cast(Optional[JobState], await repo.get(job_id))
-
-    orch_worker = OrchestratorWorker(event_bus, WorkerRepoFactory())
-    asr_worker = ASRWorker(event_bus)
-    diar_worker = DiarizationWorker(event_bus)
-    nlp_worker = NLPWorker(event_bus)
-
-    loop = asyncio.get_event_loop()
-    workers.append(loop.create_task(orch_worker.start()))
-    workers.append(loop.create_task(asr_worker.start()))
-    workers.append(loop.create_task(diar_worker.start()))
-    workers.append(loop.create_task(nlp_worker.start()))
+    logger.info(
+        "all_workers_started",
+        event_type="app.workers_ready",
+        worker_count=len(worker_tasks),
+    )
 
     yield
 
-    logger.info("app_shutdown")
-    for w in workers:
-        w.cancel()
+    # ── Graceful shutdown ────────────────────────────────────────────────────
+    stop_event.set()
+    shutdown_timeout = settings.WORKER_POLL_TIMEOUT + 2
+    for task in worker_tasks:
+        try:
+            await asyncio.wait_for(task, timeout=shutdown_timeout)
+        except (asyncio.TimeoutError, asyncio.CancelledError):
+            task.cancel()
+
+    await redis_client.aclose()  # type: ignore[attr-defined]
+    logger.info("app_shutdown", event_type="app.shutdown", service_name=settings.SERVICE_NAME)
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="NGN Meeting Intelligence", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="NGN Meeting Intelligence — AI Service",
+        version="1.0.0",
+        description=(
+            "Async pipeline: audio ingestion → ASR (OpenRouter) "
+            "→ diarization → NLP summarisation (Anthropic) → webhook delivery."
+        ),
+        lifespan=lifespan,
+    )
 
-    # Middleware
     app.add_middleware(RequestIDMiddleware)
     app.add_middleware(AccessLogMiddleware)
     app.add_middleware(
@@ -118,25 +185,34 @@ def create_app() -> FastAPI:
     app.state.limiter = limiter
     app.add_exception_handler(Exception, global_exception_handler)
 
-    # Routes
+    # Mount ingestion router at both the bare and versioned prefix so the
+    # Swagger UI and the README example both work.
+    app.include_router(ingestion_router)
     app.include_router(ingestion_router, prefix="/api/v1")
 
-    @app.get("/health")
-    async def health() -> Dict[str, str]:
-        return {"status": "ok"}
+    @app.get("/health/live", tags=["health"])
+    async def health_live() -> Dict[str, str]:
+        return {"status": "live", "service": settings.SERVICE_NAME}
 
-    @app.get("/ready")
-    async def ready() -> Dict[str, str]:
-        # verify db connection
+    @app.get("/health/ready", tags=["health"])
+    async def health_ready(request: Request) -> Dict[str, str]:
+        redis_client = getattr(request.app.state, "redis", None)
+        if redis_client is None:
+            raise HTTPException(status_code=503, detail="redis_unavailable")
+        try:
+            await redis_client.ping()
+        except Exception as exc:
+            logger.error("health_ready_failed", event_type="health.ready", error=str(exc))
+            raise HTTPException(status_code=503, detail="redis_unavailable") from exc
         return {"status": "ready"}
 
-    @app.get("/version")
-    async def version() -> Dict[str, str]:
-        return {"version": "0.1.0"}
+    @app.get("/health", tags=["health"])
+    async def health_compat() -> Dict[str, str]:
+        return {"status": "live", "service": settings.SERVICE_NAME}
 
-    # DI
-    container = get_container()
-    setup_dishka(container, app)
+    @app.get("/version", tags=["meta"])
+    async def version() -> Dict[str, str]:
+        return {"version": "1.0.0"}
 
     return app
 
