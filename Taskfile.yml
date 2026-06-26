@@ -14,14 +14,21 @@ tasks:
 
   test:
     desc: Run the test suite
+    # `python -m pytest` (not bare `pytest`) so it always uses the project
+    # interpreter and is immune to stale console-script shims across machines.
     cmds:
-      - uv run pytest
+      - uv run python -m pytest
 
   test:cov:
     desc: Run tests and open a coverage report
     cmds:
-      - uv run pytest --cov=meeting_ai --cov-report=html
-      - start htmlcov/index.html
+      - uv run python -m pytest --cov=meeting_ai --cov-report=html
+      - cmd: start htmlcov/index.html
+        platforms: [windows]
+      - cmd: open htmlcov/index.html
+        platforms: [darwin]
+      - cmd: xdg-open htmlcov/index.html
+        platforms: [linux]
 
   lint:
     desc: Check code style with ruff
