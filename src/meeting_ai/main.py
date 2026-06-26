@@ -47,6 +47,7 @@ from meeting_ai.services.nlp.adapters.redis_queue import RedisNLPQueue
 from meeting_ai.services.nlp.application.worker import NLPWorker
 from meeting_ai.services.orchestrator.adapters.redis_queue import RedisOrchestratorQueue
 from meeting_ai.services.orchestrator.application.worker import OrchestratorWorker
+from meeting_ai.services.storage.adapters import FsspecStorageAdapter
 from meeting_ai.settings import settings
 
 configure_logging()
@@ -67,6 +68,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
 
     job_state = RedisJobStateAdapter(redis_client, settings.JOB_TTL)
+    storage = FsspecStorageAdapter(settings.STORAGE_URL)
     webhook = HttpWebhookAdapter(
         timeout_seconds=settings.WEBHOOK_TIMEOUT,
         max_retries=settings.WEBHOOK_MAX_RETRIES,
@@ -103,6 +105,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             ),
             job_state=job_state,
             callback=webhook,
+            storage=storage,
             poll_timeout_seconds=settings.WORKER_POLL_TIMEOUT,
         ),
         DiarizationWorker(
@@ -123,6 +126,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             ),
             job_state=job_state,
             callback=webhook,
+            storage=storage,
             poll_timeout_seconds=settings.WORKER_POLL_TIMEOUT,
         ),
         OrchestratorWorker(

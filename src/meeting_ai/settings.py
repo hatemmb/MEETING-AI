@@ -13,12 +13,9 @@ class AppSettings(BaseSettings):
     DEBUG: bool = False
     LOG_LEVEL: str = "INFO"
 
-    # Object storage (MinIO / S3-compatible) - used to save transcripts and summaries
-    S3_ENDPOINT_URL: str = "http://localhost:9000"
-    S3_ACCESS_KEY: str = "minioadmin"
-    S3_SECRET_KEY: str = "minioadmin"
-    S3_BUCKET_NAME: str = "meeting-ai"
-    S3_REGION: str = "us-east-1"
+    # Storage — fsspec URL, e.g. "file:///tmp/meeting-ai" or "s3://bucket/prefix"
+    # For S3/MinIO set AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_ENDPOINT_URL in env
+    STORAGE_URL: str = "file:///tmp/meeting-ai"
 
     # Redis
     REDIS_URL: str = "redis://localhost:6379/0"

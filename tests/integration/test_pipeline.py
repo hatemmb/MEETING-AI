@@ -68,6 +68,11 @@ async def test_full_pipeline_happy_path(fake_redis: fakeredis.FakeAsyncRedis) ->
         transcript="Alice: Welcome everyone. Bob: Thanks for having us."
     )
 
+    # ── Mock storage (no real filesystem in tests) ────────────────────────────
+    mock_storage = AsyncMock()
+    mock_storage.save_transcript = AsyncMock(return_value="transcripts/test/transcript.txt")
+    mock_storage.save_summary = AsyncMock(return_value="summaries/test/summary.json")
+
     # ── Mock OpenRouter summarisation (Gemini) ────────────────────────────────
     mock_summariser = AsyncMock()
     mock_summariser.summarise.return_value = MeetingSummary(
@@ -95,6 +100,7 @@ async def test_full_pipeline_happy_path(fake_redis: fakeredis.FakeAsyncRedis) ->
             transcriber=mock_transcriber,
             job_state=job_state,
             callback=mock_webhook,
+            storage=mock_storage,
             poll_timeout_seconds=poll,
         ),
         DiarizationWorker(
@@ -111,6 +117,7 @@ async def test_full_pipeline_happy_path(fake_redis: fakeredis.FakeAsyncRedis) ->
             summariser=mock_summariser,
             job_state=job_state,
             callback=mock_webhook,
+            storage=mock_storage,
             poll_timeout_seconds=poll,
         ),
         OrchestratorWorker(

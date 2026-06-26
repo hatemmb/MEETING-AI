@@ -3,16 +3,14 @@
 Calls the OpenRouter audio transcription API (OpenAI-compatible) using the
 configured ASR model (default: qwen/qwen3-asr-flash-2026-02-10).
 
-Audio is fetched from storage first:
-- presigned_url  → direct HTTP download
-- bucket + key   → MinIO GetObject
+Audio must be provided as a presigned URL in the audio_ref field.
+The worker downloads the bytes directly and sends them to OpenRouter.
 """
 
 from __future__ import annotations
 
 import httpx
 import structlog
-from minio import Minio
 
 from ..domain.errors import AudioDownloadError, TranscriptionAPIError
 from ..domain.models import AudioRef, TranscriptionResult
@@ -20,7 +18,7 @@ from ..ports.transcriber import TranscriberPort
 
 logger = structlog.get_logger()
 
-_OPENROUTER_TRANSCRIPTION_URL = "{base_url}/audio/transcriptions"
+_TRANSCRIPTION_ENDPOINT = "{base_url}/audio/transcriptions"
 
 
 class OpenRouterTranscriber(TranscriberPort):
@@ -32,13 +30,11 @@ class OpenRouterTranscriber(TranscriberPort):
         model: str,
         base_url: str,
         *,
-        minio_client: Minio | None = None,
         timeout_seconds: float = 120.0,
     ) -> None:
         self._api_key = api_key
         self._model = model
-        self._endpoint = _OPENROUTER_TRANSCRIPTION_URL.format(base_url=base_url.rstrip("/"))
-        self._minio = minio_client
+        self._endpoint = _TRANSCRIPTION_ENDPOINT.format(base_url=base_url.rstrip("/"))
         self._timeout = timeout_seconds
 
     async def transcribe(
@@ -97,10 +93,12 @@ class OpenRouterTranscriber(TranscriberPort):
         return TranscriptionResult(transcript=transcript)
 
     async def _fetch_audio(self, audio_ref: AudioRef) -> tuple[bytes, str]:
-        """Download audio bytes and return (bytes, filename)."""
-        if audio_ref.presigned_url is not None:
-            return await self._download_presigned(audio_ref.presigned_url)
-        return self._fetch_from_minio(audio_ref)
+        if audio_ref.presigned_url is None:
+            raise AudioDownloadError(
+                "unknown",
+                "audio_ref must include a presigned_url; bucket/key references are not supported",
+            )
+        return await self._download_presigned(audio_ref.presigned_url)
 
     async def _download_presigned(self, url: str) -> tuple[bytes, str]:
         filename = url.split("?")[0].rsplit("/", 1)[-1] or "audio.mp3"
@@ -115,23 +113,3 @@ class OpenRouterTranscriber(TranscriberPort):
             return response.content, filename
         except httpx.RequestError as exc:
             raise AudioDownloadError("unknown", f"Audio download error: {exc}") from exc
-
-    def _fetch_from_minio(self, audio_ref: AudioRef) -> tuple[bytes, str]:
-        if self._minio is None:
-            raise AudioDownloadError(
-                "unknown",
-                "MinIO client not configured; cannot resolve bucket/key audio reference",
-            )
-        bucket = audio_ref.bucket or ""
-        key = audio_ref.key or ""
-        filename = key.rsplit("/", 1)[-1] or "audio.mp3"
-        try:
-            response = self._minio.get_object(bucket, key)
-            data = response.read()
-            response.close()
-            response.release_conn()
-            return data, filename
-        except Exception as exc:
-            raise AudioDownloadError(
-                "unknown", f"MinIO fetch failed for {bucket}/{key}: {exc}"
-            ) from exc

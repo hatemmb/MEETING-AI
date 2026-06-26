@@ -13,9 +13,12 @@ dependencies = [
     "httpx>=0.26.0",
     "pydantic>=2.6.0",
     "python-multipart>=0.0.7",
-    "minio>=7.2.3",
+    "fsspec>=2024.6.0",
     "redis>=5.0.1",
 ]
+
+[project.optional-dependencies]
+s3 = ["s3fs>=2024.6.0"]
 
 [project.scripts]
 app = "meeting_ai.main:run"

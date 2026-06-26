@@ -4,11 +4,11 @@ from abc import ABC, abstractmethod
 
 
 class StoragePort(ABC):
-    """Saves pipeline outputs to object storage (MinIO / S3).
+    """Saves pipeline outputs to any fsspec-compatible backend.
 
     Two outputs per job:
-    - transcript: the raw text from ASR
-    - summary: the structured JSON from NLP
+    - transcript: raw text from ASR
+    - summary: structured JSON from NLP
     """
 
     @abstractmethod

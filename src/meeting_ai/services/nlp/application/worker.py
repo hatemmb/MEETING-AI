@@ -1,7 +1,7 @@
 """NLP worker — fourth stage of the processing pipeline.
 
-Consumes events from the NLP queue, calls Claude (Anthropic) to extract
-structured meeting insights, and publishes the enriched event to the
+Consumes events from the NLP queue, calls OpenRouter (Gemini) to produce
+a structured meeting summary, and publishes the enriched event to the
 orchestrator queue.
 """
 
@@ -17,6 +17,7 @@ import structlog
 from meeting_ai.services.ingestion.adapters.http_webhook import HttpWebhookAdapter
 from meeting_ai.services.ingestion.adapters.redis_job_state import RedisJobStateAdapter
 from meeting_ai.services.ingestion.domain.status import JobStatus
+from meeting_ai.services.storage.ports import StoragePort
 
 from ..domain.errors import NLPError
 from ..domain.models import NLPTask
@@ -34,6 +35,7 @@ class NLPWorker:
         summariser: SummariserPort,
         job_state: RedisJobStateAdapter,
         callback: HttpWebhookAdapter,
+        storage: StoragePort,
         *,
         poll_timeout_seconds: int,
     ) -> None:
@@ -42,6 +44,7 @@ class NLPWorker:
         self.summariser = summariser
         self.job_state = job_state
         self.callback = callback
+        self.storage = storage
         self.poll_timeout_seconds = poll_timeout_seconds
 
     async def run(self, stop_event: asyncio.Event) -> None:
@@ -99,6 +102,7 @@ class NLPWorker:
                 diarization=diarization,
             )
             result = await self.summariser.summarise(task)
+            await self.storage.save_summary(ai_job_id, result.to_dict())
 
             enriched = {**event, "nlp_result": result.to_dict()}
             await self.next_queue.publish(enriched)
@@ -176,6 +180,7 @@ async def _run_standalone() -> None:
     import redis.asyncio as aioredis
 
     from meeting_ai.infra.logging import configure_logging
+    from meeting_ai.services.storage.adapters import FsspecStorageAdapter
     from meeting_ai.settings import settings
 
     from ..adapters.openrouter_summariser import OpenRouterSummariser
@@ -201,6 +206,7 @@ async def _run_standalone() -> None:
         summariser=summariser,
         job_state=job_state,
         callback=webhook,
+        storage=FsspecStorageAdapter(settings.STORAGE_URL),
         poll_timeout_seconds=settings.WORKER_POLL_TIMEOUT,
     )
     stop_event = asyncio.Event()

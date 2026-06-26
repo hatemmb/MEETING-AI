@@ -1,43 +1,47 @@
 from __future__ import annotations
 
-import io
+import asyncio
 import json
 
-from minio import Minio
-
-from meeting_ai.settings import settings
+import fsspec
+import structlog
 
 from .ports import StoragePort
 
+logger = structlog.get_logger()
 
-class MinioStorageAdapter(StoragePort):
-    """Saves job outputs (transcript + summary) to MinIO / S3."""
 
-    def __init__(self) -> None:
-        endpoint = settings.S3_ENDPOINT_URL.replace("http://", "").replace("https://", "")
-        self._client = Minio(
-            endpoint,
-            access_key=settings.S3_ACCESS_KEY,
-            secret_key=settings.S3_SECRET_KEY,
-            secure=settings.S3_ENDPOINT_URL.startswith("https"),
-            region=settings.S3_REGION,
-        )
-        self._bucket = settings.S3_BUCKET_NAME
-        # make sure bucket exists
-        try:
-            if not self._client.bucket_exists(self._bucket):
-                self._client.make_bucket(self._bucket)
-        except Exception:
-            pass
+class FsspecStorageAdapter(StoragePort):
+    """Writes job outputs to any fsspec-compatible backend.
+
+    The backend is determined by the URL scheme in base_url:
+    - file:///path/to/dir   → local filesystem
+    - s3://bucket/prefix    → S3 or S3-compatible (MinIO, R2, ...)
+    - gcs://bucket/prefix   → Google Cloud Storage
+
+    For non-AWS S3 targets set AWS_ENDPOINT_URL, AWS_ACCESS_KEY_ID,
+    and AWS_SECRET_ACCESS_KEY in the environment — s3fs picks them up
+    automatically.
+    """
+
+    def __init__(self, base_url: str) -> None:
+        self._base = base_url.rstrip("/")
 
     async def save_transcript(self, job_id: str, text: str) -> str:
-        key = f"transcripts/{job_id}/transcript.txt"
-        data = text.encode()
-        self._client.put_object(self._bucket, key, io.BytesIO(data), len(data))
-        return key
+        path = f"{self._base}/transcripts/{job_id}/transcript.txt"
+        await asyncio.to_thread(self._write, path, text)
+        logger.info("transcript_saved", path=path, job_id=job_id)
+        return path
 
     async def save_summary(self, job_id: str, data: dict) -> str:
-        key = f"summaries/{job_id}/summary.json"
-        raw = json.dumps(data, indent=2).encode()
-        self._client.put_object(self._bucket, key, io.BytesIO(raw), len(raw))
-        return key
+        path = f"{self._base}/summaries/{job_id}/summary.json"
+        await asyncio.to_thread(self._write, path, json.dumps(data, indent=2))
+        logger.info("summary_saved", path=path, job_id=job_id)
+        return path
+
+    def _write(self, path: str, content: str) -> None:
+        fs, fpath = fsspec.url_to_fs(path)
+        parent = fpath.rsplit("/", 1)[0]
+        fs.makedirs(parent, exist_ok=True)
+        with fs.open(fpath, "w") as f:
+            f.write(content)

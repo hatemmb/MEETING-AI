@@ -39,12 +39,15 @@ def worker_deps() -> dict:
     transcriber = AsyncMock()
     job_state = AsyncMock()
     callback = AsyncMock()
+    storage = AsyncMock()
+    storage.save_transcript = AsyncMock(return_value="transcripts/test/transcript.txt")
     return {
         "queue": queue,
         "next_queue": next_queue,
         "transcriber": transcriber,
         "job_state": job_state,
         "callback": callback,
+        "storage": storage,
     }
 
 
@@ -55,6 +58,7 @@ def make_worker(deps: dict) -> ASRWorker:
         transcriber=deps["transcriber"],
         job_state=deps["job_state"],
         callback=deps["callback"],
+        storage=deps["storage"],
         poll_timeout_seconds=5,
     )
 

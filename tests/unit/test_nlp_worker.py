@@ -97,12 +97,15 @@ def _make_event(**overrides: Any) -> dict:
 
 @pytest.fixture
 def nlp_deps() -> dict:
+    storage = AsyncMock()
+    storage.save_summary = AsyncMock(return_value="summaries/test/summary.json")
     return {
         "queue": AsyncMock(),
         "next_queue": AsyncMock(),
         "summariser": AsyncMock(),
         "job_state": AsyncMock(),
         "callback": AsyncMock(),
+        "storage": storage,
     }
 
 
@@ -113,6 +116,7 @@ def make_nlp_worker(deps: dict) -> NLPWorker:
         summariser=deps["summariser"],
         job_state=deps["job_state"],
         callback=deps["callback"],
+        storage=deps["storage"],
         poll_timeout_seconds=5,
     )
 

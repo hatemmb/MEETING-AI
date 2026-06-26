@@ -17,6 +17,7 @@ import structlog
 from meeting_ai.services.ingestion.adapters.http_webhook import HttpWebhookAdapter
 from meeting_ai.services.ingestion.adapters.redis_job_state import RedisJobStateAdapter
 from meeting_ai.services.ingestion.domain.status import JobStatus
+from meeting_ai.services.storage.ports import StoragePort
 
 from ..domain.errors import ASRError
 from ..domain.models import AudioRef
@@ -34,6 +35,7 @@ class ASRWorker:
         transcriber: TranscriberPort,
         job_state: RedisJobStateAdapter,
         callback: HttpWebhookAdapter,
+        storage: StoragePort,
         *,
         poll_timeout_seconds: int,
     ) -> None:
@@ -42,6 +44,7 @@ class ASRWorker:
         self.transcriber = transcriber
         self.job_state = job_state
         self.callback = callback
+        self.storage = storage
         self.poll_timeout_seconds = poll_timeout_seconds
 
     async def run(self, stop_event: asyncio.Event) -> None:
@@ -95,6 +98,8 @@ class ASRWorker:
             audio_ref = AudioRef.from_dict(event.get("audio_ref", {}))
             result = await self.transcriber.transcribe(audio_ref, language_hint=language_hint)
 
+            storage_key = await self.storage.save_transcript(ai_job_id, result.transcript)
+
             await self.job_state.update_status(ai_job_id, JobStatus.ASR_COMPLETED)
             await self._send_webhook(
                 webhook_url,
@@ -104,7 +109,7 @@ class ASRWorker:
                 backend_job_id=backend_job_id,
                 tenant_id=tenant_id,
                 status=JobStatus.ASR_COMPLETED,
-                extra={"transcript_length": len(result.transcript)},
+                extra={"transcript_length": len(result.transcript), "storage_key": storage_key},
             )
             logger.info(
                 "asr_completed",
@@ -180,6 +185,7 @@ async def _run_standalone() -> None:
     import redis.asyncio as aioredis
 
     from meeting_ai.infra.logging import configure_logging
+    from meeting_ai.services.storage.adapters import FsspecStorageAdapter
     from meeting_ai.settings import settings
 
     from ..adapters.openrouter_transcriber import OpenRouterTranscriber
@@ -205,6 +211,7 @@ async def _run_standalone() -> None:
         transcriber=transcriber,
         job_state=job_state,
         callback=webhook,
+        storage=FsspecStorageAdapter(settings.STORAGE_URL),
         poll_timeout_seconds=settings.WORKER_POLL_TIMEOUT,
     )
     stop_event = asyncio.Event()
