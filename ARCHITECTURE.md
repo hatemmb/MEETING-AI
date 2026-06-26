@@ -47,12 +47,20 @@ This makes it easy to test the domain logic without real Redis or real APIs.
 
 ## Storage
 
-MinIO (S3-compatible) stores two files per job:
-- `transcripts/{job_id}/transcript.txt` - raw ASR output
-- `summaries/{job_id}/summary.json` - structured NLP output
+We use [fsspec](https://filesystem-spec.readthedocs.io/) for output storage, which means one config
+line switches between local files and cloud storage:
 
-Audio input is not stored here - it comes in as a presigned URL and gets
-downloaded directly by the ASR worker.
+```env
+STORAGE_URL=file:///tmp/meeting-ai     # local dev — no setup needed
+STORAGE_URL=s3://my-bucket/meeting-ai  # S3, MinIO, Cloudflare R2, etc.
+```
+
+Two files are written per job:
+- `transcripts/{job_id}/transcript.txt` — raw ASR output
+- `summaries/{job_id}/summary.json` — structured NLP output
+
+Audio input is not stored — it comes in as a presigned URL and gets downloaded
+directly by the ASR worker. See [docs/03-storage.md](docs/03-storage.md) for setup details.
 
 ## Known limitations
 

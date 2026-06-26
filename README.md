@@ -22,12 +22,12 @@ POST /api/v1/jobs  (audio URL + webhook URL)
 - **FastAPI** — HTTP API
 - **Redis** — job state + inter-service queues
 - **OpenRouter** — ASR (Qwen3) and summarization (Gemini)
-- **MinIO** — saves transcript and summary files
+- **fsspec** — saves transcript and summary files (local filesystem by default, S3/GCS/MinIO in production)
 - **structlog** — JSON structured logs
 
 ## Setup
 
-**Requirements:** Python 3.11+, uv, Docker (for Redis + MinIO locally)
+**Requirements:** Python 3.11+, uv, Docker (for local Redis)
 
 ```bash
 # 1. Clone and install

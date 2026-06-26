@@ -177,7 +177,6 @@ def create_app() -> FastAPI:
     app.state.limiter = limiter
     app.add_exception_handler(Exception, global_exception_handler)
 
-    app.include_router(ingestion_router)
     app.include_router(ingestion_router, prefix="/api/v1")
 
     @app.get("/health/live", tags=["health"])
