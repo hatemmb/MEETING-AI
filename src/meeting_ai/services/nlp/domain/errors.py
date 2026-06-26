@@ -9,4 +9,4 @@ class NLPError(Exception):
 
 
 class SummarisationAPIError(NLPError):
-    """Raised when the Anthropic API returns an error."""
+    """Raised when the summarisation API returns an error."""

@@ -1,7 +1,7 @@
 """E2E tests for the FastAPI endpoints.
 
 These use httpx.AsyncClient against the real app with fakeredis injected.
-No real Redis, OpenRouter, or Anthropic is required.
+No real Redis or OpenRouter is required.
 """
 
 from __future__ import annotations

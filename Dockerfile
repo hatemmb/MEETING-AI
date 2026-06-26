@@ -13,7 +13,8 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
 # Copy manifests first — dep layer stays cached unless pyproject.toml/uv.lock changes
 COPY pyproject.toml uv.lock ./
 COPY src ./src
-RUN uv pip install --no-cache .
+# Editable install so docker compose watch / volume mounts reflect code changes immediately
+RUN uv pip install --no-cache -e .
 
 CMD ["uvicorn", "meeting_ai.main:app", "--host", "0.0.0.0", "--port", "8000"]
 

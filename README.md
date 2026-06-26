@@ -27,34 +27,88 @@ POST /api/v1/jobs  (audio URL + webhook URL)
 
 ## Setup
 
-**Requirements:** Python 3.11+, uv, Docker (for local Redis)
+### 1. Install uv (Python package manager)
 
 ```bash
-# 1. Clone and install
+# Windows (PowerShell)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+# macOS / Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+### 2. Install Task (command runner)
+
+```bash
+# Windows — pick one:
+choco install go-task        # via Chocolatey
+winget install Task.Task     # via winget
+
+# macOS
+brew install go-task
+
+# Linux
+sh -c "$(curl --location https://taskfile.dev/install.sh)" -- -d -b /usr/local/bin
+```
+
+### 3. Clone and install dependencies
+
+```bash
 git clone <repo>
 cd meeting-ai
+
+# creates .venv and installs all dependencies into it
 uv sync
+
+# install pre-commit hooks (optional but recommended)
 uv run pre-commit install
+```
 
-# 2. Copy env and add your OpenRouter key
+### 4. Configure environment
+
+```bash
 cp .env.example .env
-# edit .env and set OPENROUTER_API_KEY
+```
 
-# 3. Start local services
-task docker:up
+Open `.env` and set your OpenRouter key:
 
-# 4. Run the app
+```env
+OPENROUTER_API_KEY=your_key_here
+```
+
+Get a key at https://openrouter.ai/keys — free tier is enough to test.
+
+### 5. Run with Docker (recommended — includes hot reload)
+
+Requires Docker Desktop with Compose v2.22+.
+
+```bash
+docker compose -f docker-compose.yml -p meeting-ai up --watch
+```
+
+`--watch` syncs your code changes into the running container automatically.
+The server restarts whenever you edit a `.py` file — no rebuild needed.
+Only `pyproject.toml` or `uv.lock` changes trigger a full rebuild.
+
+### 6. Or run locally without Docker
+
+Start Redis separately (or use `docker compose up redis`), then:
+
+```bash
 task dev
 ```
 
-The API will be at http://localhost:8000. Docs at http://localhost:8000/docs.
+---
+
+The API will be at http://localhost:8000.
+Interactive docs (Swagger UI) at http://localhost:8000/docs.
 
 ## Creating a job
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/jobs \
   -H "Content-Type: application/json" \
-  -d ''{
+  -d '{
     "backend_job_id": "my-job-123",
     "tenant_id": "my-tenant",
     "audio_ref": {
@@ -62,7 +116,7 @@ curl -X POST http://localhost:8000/api/v1/jobs \
     },
     "webhook_url": "https://your-server.com/webhook",
     "webhook_secret": "your-secret"
-  }''
+  }'
 ```
 
 You will get back a `202 Accepted` with an `ai_job_id`. When the pipeline finishes,
@@ -84,7 +138,7 @@ your webhook receives a `job.completed` event with the full results.
 ## Testing
 
 ```bash
-task test          # run all tests (35, no external calls needed)
+task test          # run all 35 tests (no external calls needed)
 task test:cov      # with coverage report
 ```
 

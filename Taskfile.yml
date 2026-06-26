@@ -40,7 +40,7 @@ tasks:
       - uv run mypy src
 
   docker:up:
-    desc: Start Redis and MinIO (local dev)
+    desc: Start Redis (local dev)
     cmds:
       - docker-compose up -d
 

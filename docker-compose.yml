@@ -11,8 +11,24 @@ services:
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
     volumes:
       - storage_data:/app/storage
+    # uvicorn --reload watches /app/src so the server restarts on any code change
+    command: uvicorn meeting_ai.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/src
     depends_on:
       - redis
+    develop:
+      watch:
+        # sync code changes into the container without a full rebuild
+        - action: sync
+          path: ./src
+          target: /app/src
+          ignore:
+            - "**/__pycache__"
+            - "**/*.pyc"
+        # rebuild the image when dependencies change
+        - action: rebuild
+          path: pyproject.toml
+        - action: rebuild
+          path: uv.lock
 
   redis:
     image: redis:7-alpine

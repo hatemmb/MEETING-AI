@@ -3,7 +3,7 @@
 All tests use fakeredis so no live Redis is required.
 
 E2E tests inject app.state directly (bypassing the full ASGI lifespan) so
-no real Redis / OpenRouter / Anthropic connection is made.  Integration tests
+no real Redis / OpenRouter connection is made.  Integration tests
 build workers directly from adapters backed by the same FakeServer.
 """
 
