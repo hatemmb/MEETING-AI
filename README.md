@@ -66,7 +66,11 @@ uv run pre-commit install
 
 ### 4. Configure environment
 
-```bash
+```powershell
+# Windows (PowerShell or CMD)
+copy .env.example .env
+
+# macOS / Linux
 cp .env.example .env
 ```
 
@@ -90,6 +94,21 @@ docker compose -f docker-compose.yml -p meeting-ai up --watch
 The server restarts whenever you edit a `.py` file — no rebuild needed.
 Only `pyproject.toml` or `uv.lock` changes trigger a full rebuild.
 
+Once it starts, verify it's up:
+
+```powershell
+# Windows (PowerShell)
+Invoke-RestMethod http://localhost:8000/health/live
+# or: curl.exe http://localhost:8000/health/live
+```
+
+```bash
+# macOS / Linux / Git Bash
+curl http://localhost:8000/health/live
+```
+
+Expected: `{"status": "live", "service": "meeting-ai"}`
+
 ### 6. Or run locally without Docker
 
 Start Redis separately (or use `docker compose up redis`), then:
@@ -105,15 +124,26 @@ Interactive docs (Swagger UI) at http://localhost:8000/docs.
 
 ## Creating a job
 
+The easiest way is the interactive Swagger UI at **http://localhost:8000/docs** — works in any browser, no terminal needed.
+
+Or via the terminal:
+
+```powershell
+# Windows — PowerShell
+# Note: use curl.exe (not curl, which is an Invoke-WebRequest alias in PowerShell)
+curl.exe -X POST http://localhost:8000/api/v1/jobs `
+  -H "Content-Type: application/json" `
+  -d '{\"backend_job_id\":\"my-job-123\",\"tenant_id\":\"my-tenant\",\"audio_ref\":{\"presigned_url\":\"https://your-storage.com/audio.mp3\"},\"webhook_url\":\"https://your-server.com/webhook\",\"webhook_secret\":\"your-secret\"}'
+```
+
 ```bash
+# macOS / Linux / Git Bash
 curl -X POST http://localhost:8000/api/v1/jobs \
   -H "Content-Type: application/json" \
   -d '{
     "backend_job_id": "my-job-123",
     "tenant_id": "my-tenant",
-    "audio_ref": {
-      "presigned_url": "https://your-storage.com/audio.mp3"
-    },
+    "audio_ref": { "presigned_url": "https://your-storage.com/audio.mp3" },
     "webhook_url": "https://your-server.com/webhook",
     "webhook_secret": "your-secret"
   }'
@@ -140,6 +170,9 @@ your webhook receives a `job.completed` event with the full results.
 ```bash
 task test          # run all 35 tests (no external calls needed)
 task test:cov      # with coverage report
+
+# or directly, without Task:
+uv run python -m pytest
 ```
 
 ## Known limitations
