@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from ngn_ai.services.ingestion.domain.security import validate_public_webhook_url
+from meeting_ai.services.ingestion.domain.security import validate_public_webhook_url
 
 
 def test_valid_public_url_passes() -> None:
@@ -14,7 +14,7 @@ def test_valid_public_url_passes() -> None:
     # require real DNS resolution in offline/CI environments.
     public_ip = "93.184.216.34"  # example.com
     with patch(
-        "ngn_ai.services.ingestion.domain.security.socket.getaddrinfo",
+        "meeting_ai.services.ingestion.domain.security.socket.getaddrinfo",
         return_value=[("", 0, 0, "", (public_ip, 0))],
     ):
         url = validate_public_webhook_url("https://hooks.example.com/receive")

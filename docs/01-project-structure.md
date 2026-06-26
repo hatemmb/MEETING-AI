@@ -1,29 +1,36 @@
-# Step 1: Project Structure
+﻿# Project Structure
 
-## Goal
-Provide a quick map of where core concerns live in the repository.
+```
+src/
+  meeting_ai/
+    main.py             # FastAPI app + startup
+    settings.py         # all config, reads from .env
+    infra/
+      logging.py        # structlog setup
+      middleware.py     # request ID, access log, rate limit
+    contracts/          # shared DTOs between services
+    services/
+      ingestion/        # HTTP API, job creation, webhook dispatch
+      asr/              # audio transcription (OpenRouter Qwen3)
+      diarization/      # speaker detection - not implemented yet
+      nlp/              # summarization (OpenRouter Gemini)
+      orchestrator/     # final stage, marks job complete
+      storage/          # saves transcript + summary to MinIO
+tests/
+  unit/                 # isolated tests, no real I/O
+  integration/          # full pipeline with fakeredis
+  e2e/                  # HTTP tests against the FastAPI app
+```
 
-## Top-Level Layout
-- `src/ngn_ai`: Application source code.
-- `tests`: Unit and end-to-end tests.
-- `migrations`: Alembic migration configuration and versions.
-- `docker-compose.yml`: Local stack (app, Postgres, Redis, MinIO).
-- `Dockerfile`: Container image build for the app.
-- `pyproject.toml`: Dependencies, scripts, and tooling config.
+Each service follows the same structure:
+```
+service/
+  domain/       # models and errors - pure Python, no dependencies
+  ports/        # abstract base classes (interfaces)
+  adapters/     # actual implementations (Redis, HTTP, OpenRouter...)
+  application/  # worker that ties it together
+```
 
-## Source Structure (`src/ngn_ai`)
-- `main.py`: App entrypoint.
-- `settings.py`: Configuration and environment settings.
-- `di.py`: Dependency injection wiring.
-- `contracts/`: Shared DTOs and event contracts.
-- `infra/`: Cross-cutting infrastructure (DB, event bus, logging, middleware).
-- `services/`: Bounded service modules.
-
-## Service Module Pattern
-Each service follows hexagonal-style boundaries where applicable:
-- `domain`: Core models.
-- `ports`: Interfaces.
-- `adapters`: Implementations.
-- `application`: Business use-cases.
-- `api`: HTTP endpoints (for ingestion).
-- `worker.py`: Background workflow handlers (for orchestrator/ASR/diarization/NLP).
+This is a hexagonal architecture pattern. The idea is that the domain logic
+does not know or care about Redis or HTTP - it only talks to ports (interfaces).
+The adapters plug in at startup. Easier to test and swap out later.

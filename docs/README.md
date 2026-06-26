@@ -1,15 +1,9 @@
-# Documentation Index
+﻿# docs/
 
-This folder contains step-based project documentation.
+Notes on how this project is structured and how the pipeline works.
 
-## Step Docs
-
-1. [Project Structure](./01-project-structure.md)
-2. [Infrastructure Summary](./02-infrastructure-summary.md)
-3. [Services and Workflow](./03-services-and-workflow.md)
-4. [Testing and Quality](./04-testing-and-quality.md)
-
-## Summary
-
-- [Implementation Summary](./implementation-summary.md)
-- [Contributing Guide](./CONTRIBUTING.md)
+- [01-project-structure.md](01-project-structure.md) - folder layout and why
+- [02-pipeline-and-services.md](02-pipeline-and-services.md) - how the pipeline stages work
+- [03-storage.md](03-storage.md) - what gets saved to object storage and where
+- [04-diarization.md](04-diarization.md) - why diarization is not implemented yet
+- [05-tooling.md](05-tooling.md) - pre-commit, ruff, mypy, taskfile

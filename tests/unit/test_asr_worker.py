@@ -9,10 +9,10 @@ from uuid import uuid4
 
 import pytest
 
-from ngn_ai.services.asr.application.worker import ASRWorker
-from ngn_ai.services.asr.domain.errors import TranscriptionAPIError
-from ngn_ai.services.asr.domain.models import TranscriptionResult
-from ngn_ai.services.ingestion.domain.status import JobStatus
+from meeting_ai.services.asr.application.worker import ASRWorker
+from meeting_ai.services.asr.domain.errors import TranscriptionAPIError
+from meeting_ai.services.asr.domain.models import TranscriptionResult
+from meeting_ai.services.ingestion.domain.status import JobStatus
 
 
 def _make_event(**overrides: Any) -> dict:

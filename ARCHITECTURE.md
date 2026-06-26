@@ -1,129 +1,76 @@
-# Architecture Decision Record — NGN Meeting Intelligence AI Service
+﻿# Architecture
 
-## Chosen Patterns
+## Overview
 
-### Event Mechanism: Redis-based Choreography
-
-**Decision**: Inter-service communication uses Redis lists (`RPUSH` / `BLPOP`).  
-**Rejected alternative**: In-process event bus (the `InProcessEventBus` previously in `infra/event_bus.py` has been deleted).
-
-**Rationale**:
-- Redis queues are already required for job state; no additional dependency.
-- Each stage is independently testable by publishing to / consuming from a queue.
-- Can be swapped for Kafka/Redpanda with no changes to domain or port code — only the adapter (`adapters/redis_queue.py`) changes.
-
-**Pattern**: Choreography (not orchestration).  
-Each stage does its work and publishes to the next stage's queue. No central coordinator issues commands.
+Meeting AI Services is a 5-stage async pipeline. Each stage is a separate worker
+that reads from its Redis queue, does some work, and puts the result into the next queue.
 
 ```
-POST /api/v1/jobs
-  → ingestion:queue:jobs   (IngestionWorker)
-  → asr:queue:jobs         (ASRWorker        — OpenRouter ASR)
-  → diarization:queue:jobs (DiarizationWorker — stub, see below)
-  → nlp:queue:jobs         (NLPWorker        — Anthropic NLP)
-  → orchestrator:queue:jobs (OrchestratorWorker — final webhook)
+ingestion -> asr -> diarization -> nlp -> orchestrator
 ```
 
-The pipeline event **envelope** is a plain `dict` that every stage reads from and enriches:
+All workers run in the same process as asyncio tasks (monolith mode). They can also
+be run as separate processes using the `worker_*` scripts in pyproject.toml.
 
-| Field         | Set by        | Description                              |
-|---------------|---------------|------------------------------------------|
-| ai_job_id     | Ingestion     | NGN's internal job UUID                  |
-| backend_job_id | Ingestion    | Caller's own job reference               |
-| tenant_id     | Ingestion     | Tenant isolation                         |
-| webhook_url   | Ingestion     | Callback URL for lifecycle events        |
-| webhook_secret | Ingestion    | HMAC-SHA256 signing secret               |
-| audio_ref     | Ingestion     | `{presigned_url}` or `{bucket, key}`     |
-| language_hint | Ingestion     | Optional BCP-47 language tag             |
-| transcript    | ASRWorker     | Raw transcript from OpenRouter           |
-| diarization   | DiarizationWorker | Speaker segments (stub in MVP)       |
-| nlp_result    | NLPWorker     | `{summary, key_points, action_items, sentiment}` |
+## Why Redis queues instead of direct calls
 
-### Persistence: Redis for MVP Job State
+We could have each worker call the next one directly. But Redis queues give us:
 
-**Decision**: All transient job state is stored in Redis hashes with a 24-hour TTL.  
-**PostgreSQL schemas** (`ingestion`, `orchestrator`) exist in the Alembic migration but hold no tables in the MVP. They are reserved for a future relational audit trail.
+1. Workers are decoupled - if NLP is slow, ASR doesn''t block
+2. Easy to scale - just run more instances of a slow worker
+3. Events survive restarts - job doesn''t get lost if something crashes
+4. Job state is naturally stored in Redis alongside the queues
 
-**Rationale**: Redis is already required for queuing. A second database for this MVP would add operational complexity with no functional benefit.
+## Service structure (hexagonal architecture)
 
-### Hexagonal Architecture (Ports & Adapters) per Service
-
-Each service (`ingestion`, `asr`, `diarization`, `nlp`, `orchestrator`) is structured:
+Each service has the same folder layout:
 
 ```
-services/<name>/
-├── domain/        # Pure business logic — no I/O, no framework imports
-│   ├── models.py  # Dataclasses / domain entities
-│   └── errors.py  # Domain-specific exceptions
-├── ports/         # Abstract interfaces (ABCs)
-│   ├── queue.py   # Producer / consumer port
-│   └── ...        # Service-specific ports (transcriber, summariser, etc.)
-├── adapters/      # Concrete implementations of ports
-│   ├── redis_queue.py   # Redis RPUSH/BLPOP
-│   └── ...        # External API clients
-└── application/
-    └── worker.py  # Asyncio worker loop + standalone entrypoint
+domain/      models and errors, no external dependencies
+ports/       abstract interfaces (ABCs)
+adapters/    concrete implementations that talk to Redis, HTTP, etc.
+application/ worker that orchestrates the above
 ```
 
-The `ingestion` service additionally has `api/` (HTTP router, Pydantic schemas).
+The domain does not import from adapters. The adapters implement the ports.
+This makes it easy to test the domain logic without real Redis or real APIs.
 
----
+## Pipeline stages
 
-## Service Implementation Status
+| Stage | Queue | What it does |
+|-------|-------|-------------|
+| Ingestion | `ingestion:queue:jobs` | validates request, creates job, sends to ASR |
+| ASR | `asr:queue:jobs` | downloads audio, calls OpenRouter Qwen3, gets transcript |
+| Diarization | `diarization:queue:jobs` | **not implemented** - passes through |
+| NLP | `nlp:queue:jobs` | sends transcript to Gemini, extracts summary + action items |
+| Orchestrator | `orchestrator:queue:jobs` | marks job COMPLETED, sends final webhook |
 
-| Service       | Status      | Notes                                                         |
-|---------------|-------------|---------------------------------------------------------------|
-| Ingestion     | ✅ Complete  | HTTP API, job creation, idempotency, SSRF protection          |
-| ASR           | ✅ Complete  | Real OpenRouter call (`qwen/qwen3-asr-flash-2026-02-10`)     |
-| Diarization   | ⚠️ Stub     | See "Known Limitations" below                                 |
-| NLP           | ✅ Complete  | Real Anthropic call (`claude-sonnet-4-6`)                    |
-| Orchestrator  | ✅ Complete  | Final state update + `job.completed` webhook with full result |
+## Storage
 
----
+MinIO (S3-compatible) stores two files per job:
+- `transcripts/{job_id}/transcript.txt` - raw ASR output
+- `summaries/{job_id}/summary.json` - structured NLP output
 
-## Known Limitations
+Audio input is not stored here - it comes in as a presigned URL and gets
+downloaded directly by the ASR worker.
 
-### Diarization — Documented Stub
+## Known limitations
 
-**Status**: Not implemented.  
-**Location**: `services/diarization/adapters/stub_diarizer.py`
+### Diarization is not done
 
-The `StubDiarizer` adapter is a **transparent pass-through** that:
-- Logs a `WARNING` clearly stating no real speaker separation was performed.
-- Returns a single-speaker result with `is_stub: true` in the payload.
-- Propagates this flag through the envelope so the NLP stage and the final webhook can distinguish real from stub diarization.
+Speaker diarization (who said what) requires a real model or API.
+For now the stage just passes events through with `is_stub: true`.
+See [docs/04-diarization.md](docs/04-diarization.md).
 
-**Why not implemented**: Real speaker diarization requires a specialised model — e.g.  
-`pyannote/speaker-diarization-3.1` (requires HuggingFace licence + GPU inference) or  
-a hosted provider such as AssemblyAI or AWS Transcribe diarization.  
-Integrating a real model is a clear next step but out of scope for the MVP.
+### No auth
 
-**Roadmap**:
-1. Choose a hosted diarization API (AssemblyAI is the fastest path).
-2. Implement `AssemblyAIDiarizer(DiarizerPort)` in `adapters/`.
-3. Replace `StubDiarizer()` in `main.py` — no other code changes required.
+The HTTP API has no authentication. This is intentional for an MVP.
 
-### Audio Source for ASR
+### Audio size
 
-The `OpenRouterTranscriber` downloads audio from either a presigned S3/MinIO URL or fetches it directly from MinIO (bucket + key). In the MVP, the caller must provide an accessible audio URL. Chunked manifest support is not yet wired into the ASR adapter.
+OpenRouter has file size limits for ASR. Very long recordings may fail.
 
-### In-process Workers (Monolith Mode)
+### Job state TTL
 
-All five workers run as `asyncio.create_task` coroutines within the single FastAPI process. The standalone `uv run worker_asr` etc. entrypoints exist for future horizontal scaling but share the same Redis queue infrastructure.
-
----
-
-## Webhook Security
-
-All webhooks are signed with `HMAC-SHA256` using the caller-provided `webhook_secret`. The `X-Signature` header lets receivers verify authenticity without TLS pinning. Inbound webhook URLs are validated against an SSRF allowlist (no `localhost`, RFC-1918 ranges, link-local, or multicast addresses).
-
----
-
-## Future Work
-
-1. **Real diarization** — see above.
-2. **PostgreSQL persistence** — audit trail, historical job lookup beyond Redis TTL.
-3. **Kafka/Redpanda** — swap `RedisXxxQueue` adapters; no domain changes needed.
-4. **Authentication** — API key or JWT on the ingestion endpoint.
-5. **Prometheus metrics** — instrument each queue transition.
-6. **Chunked audio support** — process `chunk_manifest` in the ASR adapter.
+Jobs are stored in Redis with a 24-hour TTL (`JOB_TTL` env var). After that
+the state is gone. A production system would want durable storage for this.

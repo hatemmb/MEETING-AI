@@ -1,15 +1,12 @@
 [project]
-name = "ngn-ai"
+name = "meeting-ai"
 version = "0.1.0"
-description = "NGN Meeting Intelligence AI Service"
+description = "Meeting AI Services — async pipeline for audio transcription and summarization"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.109.0",
     "uvicorn[standard]>=0.27.0",
-    "sqlalchemy>=2.0.25",
-    "asyncpg>=0.29.0",
-    "alembic>=1.13.1",
     "structlog>=24.1.0",
     "slowapi>=0.1.9",
     "pydantic-settings>=2.1.0",
@@ -18,22 +15,21 @@ dependencies = [
     "python-multipart>=0.0.7",
     "minio>=7.2.3",
     "redis>=5.0.1",
-    "anthropic>=0.40.0",
 ]
 
 [project.scripts]
-app = "ngn_ai.main:run"
-worker_orchestrator = "ngn_ai.services.orchestrator.application.worker:main"
-worker_asr = "ngn_ai.services.asr.application.worker:main"
-worker_diarization = "ngn_ai.services.diarization.application.worker:main"
-worker_nlp = "ngn_ai.services.nlp.application.worker:main"
+app = "meeting_ai.main:run"
+worker_orchestrator = "meeting_ai.services.orchestrator.application.worker:main"
+worker_asr = "meeting_ai.services.asr.application.worker:main"
+worker_diarization = "meeting_ai.services.diarization.application.worker:main"
+worker_nlp = "meeting_ai.services.nlp.application.worker:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/ngn_ai"]
+packages = ["src/meeting_ai"]
 
 [tool.uv]
 dev-dependencies = [
@@ -59,13 +55,11 @@ ignore = []
 [tool.mypy]
 python_version = "3.11"
 strict = true
-plugins = ["pydantic.mypy", "sqlalchemy.ext.mypy.plugin"]
+plugins = ["pydantic.mypy"]
 follow_imports = "normal"
 ignore_missing_imports = true
 explicit_package_bases = true
 disallow_untyped_decorators = false
-# FastAPI/Starlette generics (e.g. Request[StateT]) cannot be parameterized
-# in route dependencies without breaking FastAPI's own DI system.
 disallow_any_generics = false
 
 [tool.pytest.ini_options]

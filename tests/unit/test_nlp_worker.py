@@ -1,4 +1,4 @@
-"""Unit tests for NLPWorker and AnthropicSummariser — mocked Anthropic client."""
+"""Unit tests for NLPWorker and OpenRouterSummariser."""
 
 from __future__ import annotations
 
@@ -9,40 +9,41 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
-from anthropic.types import TextBlock
 
-from ngn_ai.services.ingestion.domain.status import JobStatus
-from ngn_ai.services.nlp.adapters.anthropic_summariser import AnthropicSummariser
-from ngn_ai.services.nlp.application.worker import NLPWorker
-from ngn_ai.services.nlp.domain.errors import SummarisationAPIError
-from ngn_ai.services.nlp.domain.models import ActionItem, MeetingSummary, NLPTask
-
-# ─── AnthropicSummariser unit tests ──────────────────────────────────────────
+from meeting_ai.services.ingestion.domain.status import JobStatus
+from meeting_ai.services.nlp.adapters.openrouter_summariser import OpenRouterSummariser
+from meeting_ai.services.nlp.application.worker import NLPWorker
+from meeting_ai.services.nlp.domain.errors import SummarisationAPIError
+from meeting_ai.services.nlp.domain.models import ActionItem, MeetingSummary, NLPTask
 
 _VALID_RESPONSE = {
     "summary": "The team discussed Q3 targets.",
-    "key_points": ["Budget approved", "Launch delayed to October"],
+    "key_points": ["Budget approved", "Launch pushed to October"],
     "action_items": [{"task": "Send report", "owner": "Alice", "due_date": "2025-07-01"}],
     "sentiment": "neutral",
 }
 
 
 @pytest.mark.asyncio
-async def test_anthropic_summariser_parses_valid_response() -> None:
-    mock_usage = MagicMock()
-    mock_usage.input_tokens = 100
-    mock_usage.output_tokens = 200
+async def test_openrouter_summariser_parses_valid_response() -> None:
+    mock_resp = MagicMock()
+    mock_resp.raise_for_status.return_value = None
+    mock_resp.json.return_value = {
+        "choices": [{"message": {"content": json.dumps(_VALID_RESPONSE)}}]
+    }
 
-    mock_response = MagicMock()
-    mock_response.content = [TextBlock(type="text", text=json.dumps(_VALID_RESPONSE))]
-    mock_response.usage = mock_usage
-
-    with patch("anthropic.AsyncAnthropic") as mock_cls:
+    with patch("httpx.AsyncClient") as mock_client_cls:
         mock_client = AsyncMock()
-        mock_client.messages.create.return_value = mock_response
-        mock_cls.return_value = mock_client
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client.post = AsyncMock(return_value=mock_resp)
+        mock_client_cls.return_value = mock_client
 
-        summariser = AnthropicSummariser(api_key="test-key", model="claude-test")
+        summariser = OpenRouterSummariser(
+            api_key="test-key",
+            model="google/gemini-test",
+            base_url="https://openrouter.ai/api/v1",
+        )
         task = NLPTask(ai_job_id=str(uuid4()), transcript="Meeting transcript here.")
         result = await summariser.summarise(task)
 
@@ -53,27 +54,29 @@ async def test_anthropic_summariser_parses_valid_response() -> None:
 
 
 @pytest.mark.asyncio
-async def test_anthropic_summariser_raises_on_invalid_json() -> None:
-    mock_usage = MagicMock()
-    mock_usage.input_tokens = 10
-    mock_usage.output_tokens = 5
+async def test_openrouter_summariser_raises_on_invalid_json() -> None:
+    mock_resp = MagicMock()
+    mock_resp.raise_for_status.return_value = None
+    mock_resp.json.return_value = {"choices": [{"message": {"content": "not valid json at all"}}]}
 
-    mock_response = MagicMock()
-    mock_response.content = [TextBlock(type="text", text="not valid json at all")]
-    mock_response.usage = mock_usage
-
-    with patch("anthropic.AsyncAnthropic") as mock_cls:
+    with patch("httpx.AsyncClient") as mock_client_cls:
         mock_client = AsyncMock()
-        mock_client.messages.create.return_value = mock_response
-        mock_cls.return_value = mock_client
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client.post = AsyncMock(return_value=mock_resp)
+        mock_client_cls.return_value = mock_client
 
-        summariser = AnthropicSummariser(api_key="test-key", model="claude-test")
+        summariser = OpenRouterSummariser(
+            api_key="test-key",
+            model="google/gemini-test",
+            base_url="https://openrouter.ai/api/v1",
+        )
         task = NLPTask(ai_job_id="job-1", transcript="Some transcript.")
         with pytest.raises(SummarisationAPIError, match="non-JSON"):
             await summariser.summarise(task)
 
 
-# ─── NLPWorker unit tests ─────────────────────────────────────────────────────
+# --- NLPWorker tests ---
 
 
 def _make_event(**overrides: Any) -> dict:
@@ -128,11 +131,9 @@ async def test_nlp_worker_happy_path(nlp_deps: dict) -> None:
     worker = make_nlp_worker(nlp_deps)
     await worker._process_event(event)
 
-    # State: NLP_STARTED published
     update_args = [c.args[1] for c in nlp_deps["job_state"].update_status.call_args_list]
     assert JobStatus.NLP_STARTED in update_args
 
-    # Enriched event forwarded to next queue
     published = nlp_deps["next_queue"].publish.call_args[0][0]
     assert published["nlp_result"]["summary"] == "Great meeting."
     assert published["nlp_result"]["sentiment"] == "positive"

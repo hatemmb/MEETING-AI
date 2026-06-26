@@ -8,11 +8,11 @@ from uuid import uuid4
 
 import pytest
 
-from ngn_ai.services.ingestion.application.commands import CreateJobCommand
-from ngn_ai.services.ingestion.application.service import IngestionService
-from ngn_ai.services.ingestion.domain.errors import QueuePublishError
-from ngn_ai.services.ingestion.domain.job_state import JobState
-from ngn_ai.services.ingestion.domain.status import JobStatus
+from meeting_ai.services.ingestion.application.commands import CreateJobCommand
+from meeting_ai.services.ingestion.application.service import IngestionService
+from meeting_ai.services.ingestion.domain.errors import QueuePublishError
+from meeting_ai.services.ingestion.domain.job_state import JobState
+from meeting_ai.services.ingestion.domain.status import JobStatus
 
 
 def _make_command(**overrides: Any) -> CreateJobCommand:

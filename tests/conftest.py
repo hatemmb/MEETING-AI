@@ -16,11 +16,11 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
-from ngn_ai.main import app
-from ngn_ai.services.ingestion.adapters.redis_job_state import RedisJobStateAdapter
-from ngn_ai.services.ingestion.adapters.redis_queue import RedisQueueAdapter
-from ngn_ai.services.ingestion.application.service import IngestionService
-from ngn_ai.settings import settings
+from meeting_ai.main import app
+from meeting_ai.services.ingestion.adapters.redis_job_state import RedisJobStateAdapter
+from meeting_ai.services.ingestion.adapters.redis_queue import RedisQueueAdapter
+from meeting_ai.services.ingestion.application.service import IngestionService
+from meeting_ai.settings import settings
 
 
 @pytest.fixture

@@ -1,7 +1,6 @@
-"""Integration tests for the full pipeline using fakeredis and mocked external APIs.
+"""Integration test for the full 5-stage pipeline.
 
-These tests run the entire 5-stage pipeline end-to-end without real Redis,
-OpenRouter, or Anthropic. External API calls are mocked at the adapter boundary.
+Uses fakeredis so no real Redis needed. External APIs (OpenRouter) are mocked.
 """
 
 from __future__ import annotations
@@ -13,24 +12,24 @@ from uuid import uuid4
 import fakeredis
 import pytest
 
-from ngn_ai.services.asr.adapters.redis_queue import RedisASRQueue
-from ngn_ai.services.asr.application.worker import ASRWorker
-from ngn_ai.services.asr.domain.models import TranscriptionResult
-from ngn_ai.services.diarization.adapters.redis_queue import RedisDiarizationQueue
-from ngn_ai.services.diarization.adapters.stub_diarizer import StubDiarizer
-from ngn_ai.services.diarization.application.worker import DiarizationWorker
-from ngn_ai.services.ingestion.adapters.http_webhook import HttpWebhookAdapter
-from ngn_ai.services.ingestion.adapters.redis_job_state import RedisJobStateAdapter
-from ngn_ai.services.ingestion.adapters.redis_queue import RedisQueueAdapter
-from ngn_ai.services.ingestion.application.commands import CreateJobCommand
-from ngn_ai.services.ingestion.application.service import IngestionService
-from ngn_ai.services.ingestion.application.worker import IngestionWorker
-from ngn_ai.services.ingestion.domain.status import JobStatus
-from ngn_ai.services.nlp.adapters.redis_queue import RedisNLPQueue
-from ngn_ai.services.nlp.application.worker import NLPWorker
-from ngn_ai.services.nlp.domain.models import ActionItem, MeetingSummary
-from ngn_ai.services.orchestrator.adapters.redis_queue import RedisOrchestratorQueue
-from ngn_ai.services.orchestrator.application.worker import OrchestratorWorker
+from meeting_ai.services.asr.adapters.redis_queue import RedisASRQueue
+from meeting_ai.services.asr.application.worker import ASRWorker
+from meeting_ai.services.asr.domain.models import TranscriptionResult
+from meeting_ai.services.diarization.adapters.redis_queue import RedisDiarizationQueue
+from meeting_ai.services.diarization.adapters.stub_diarizer import StubDiarizer
+from meeting_ai.services.diarization.application.worker import DiarizationWorker
+from meeting_ai.services.ingestion.adapters.http_webhook import HttpWebhookAdapter
+from meeting_ai.services.ingestion.adapters.redis_job_state import RedisJobStateAdapter
+from meeting_ai.services.ingestion.adapters.redis_queue import RedisQueueAdapter
+from meeting_ai.services.ingestion.application.commands import CreateJobCommand
+from meeting_ai.services.ingestion.application.service import IngestionService
+from meeting_ai.services.ingestion.application.worker import IngestionWorker
+from meeting_ai.services.ingestion.domain.status import JobStatus
+from meeting_ai.services.nlp.adapters.redis_queue import RedisNLPQueue
+from meeting_ai.services.nlp.application.worker import NLPWorker
+from meeting_ai.services.nlp.domain.models import ActionItem, MeetingSummary
+from meeting_ai.services.orchestrator.adapters.redis_queue import RedisOrchestratorQueue
+from meeting_ai.services.orchestrator.application.worker import OrchestratorWorker
 
 
 @pytest.fixture
@@ -69,7 +68,7 @@ async def test_full_pipeline_happy_path(fake_redis: fakeredis.FakeAsyncRedis) ->
         transcript="Alice: Welcome everyone. Bob: Thanks for having us."
     )
 
-    # ── Mock Anthropic summarisation ──────────────────────────────────────────
+    # ── Mock OpenRouter summarisation (Gemini) ────────────────────────────────
     mock_summariser = AsyncMock()
     mock_summariser.summarise.return_value = MeetingSummary(
         summary="Kick-off meeting with introductions.",

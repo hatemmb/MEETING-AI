@@ -1,4 +1,4 @@
-version: '3.8'
+﻿version: '3.8'
 
 services:
   app:
@@ -6,30 +6,15 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=postgresql+asyncpg://ngn:ngn_secret@postgres:5432/ngn_db
       - REDIS_URL=redis://redis:6379/0
       - S3_ENDPOINT_URL=http://minio:9000
       - S3_ACCESS_KEY=minioadmin
       - S3_SECRET_KEY=minioadmin
+      - S3_BUCKET_NAME=meeting-ai
     depends_on:
-      - postgres
       - redis
       - minio
     command: uv run app
-
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: ngn
-      POSTGRES_PASSWORD: ngn_secret
-      POSTGRES_DB: ngn_db
-    ports:
-      - "55432:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ngn -d ngn_db"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
 
   redis:
     image: redis:7-alpine
@@ -47,5 +32,4 @@ services:
     command: server /data --console-address ":9001"
 
 volumes:
-  postgres_data:
   minio_data:

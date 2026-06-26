@@ -7,9 +7,9 @@ from uuid import uuid4
 import fakeredis
 import pytest
 
-from ngn_ai.services.ingestion.adapters.redis_job_state import RedisJobStateAdapter
-from ngn_ai.services.ingestion.domain.job_state import JobState
-from ngn_ai.services.ingestion.domain.status import JobStatus
+from meeting_ai.services.ingestion.adapters.redis_job_state import RedisJobStateAdapter
+from meeting_ai.services.ingestion.domain.job_state import JobState
+from meeting_ai.services.ingestion.domain.status import JobStatus
 
 
 @pytest.fixture
